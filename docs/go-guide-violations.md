@@ -63,7 +63,7 @@ No test uses testify. There are 597 calls to `t.Errorf`, `t.Fatalf`, `t.Fatal` o
 
 ### 7. The logger (guide 4.1)
 
-The server uses zap in five files: `service/service.go`, `api/http/http.go`, `api/http/auth.go`, `api/http/logger.go` and `internal/audit/worker.go`. The logger in `service` is a package-level variable. The SDK already uses slog.
+The server uses zap in six files: `service/service.go`, `api/http/http.go`, `api/http/auth.go`, `api/http/handlers.go`, `api/http/logger.go` and `internal/audit/worker.go`. The logger in `service` is a package-level variable. The SDK already uses slog.
 
 ### 8. The clock (guide 4.2, 8.7)
 
