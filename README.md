@@ -133,10 +133,11 @@ Set `LEDGERLY_POSTGRES_DSN` to run against a durable backend (apply the schema f
 
 Ledgerly eats its own compliance cooking. The development process is an **agent pipeline with platform-enforced gates**, and we're thrilled about it:
 
-- **Tests-first, enforced not trusted** — failing tests exist before implementation; the implementer's brief is "make these pass" (`docs/agents/team-roster.md`).
+- **One issue, one driver, a gate at every stage** — a driver session takes an issue through design, plan, build and review, and stops for the owner's yes at each one (`docs/agents/roster.md`).
+- **Tests-first** — a failing test exists before the code that makes it pass.
+- **One Go guide** — humans and agents write and review Go against the same file, `docs/go-guide.md`, and every rule in it has its reason.
 - **`main` is protected** — `test` and `test-postgres` are required CI checks (`.github/workflows/ci.yml`); nobody, human or agent, merges past red.
-- **Every agent dispatch is logged and audited** — a dispatch log plus a skill-invocation telemetry hook mean process compliance is *verified against ground truth*, not self-reported. Proof over testimony — the same principle as the product.
-- **Reviews gate merges** — language reviewers per surface, plus a mandatory security review on any diff touching auth, tenant scoping, or chain hashing.
+- **Reviews gate merges** — a fresh reviewer for every round, plus a second one for the invariants on any diff touching auth, tenant scoping, or chain hashing.
 
 An audit-log product whose own development leaves a verifiable audit trail. That symmetry is the point.
 
