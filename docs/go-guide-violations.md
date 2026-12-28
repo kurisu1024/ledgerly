@@ -95,7 +95,7 @@ Six bare `go` statements outside tests, and no package has a leak check.
 
 ### 10. Error wraps (guide 5.1, 5.2)
 
-151 calls to `fmt.Errorf` outside tests. None uses the `during X(): %w` form. Tiger reports 27 places that add text to an error from ledgerly's own module (TS-E09), for example `api/http/rules.go:271`. It also reports 72 places that drop an error with `_` (TS-E02), most of them in tests.
+155 calls to `fmt.Errorf` outside tests. Four use the `during X(): %w` form. Tiger reports 27 places that add text to an error from ledgerly's own module (TS-E09), for example `api/http/rules.go:271`. It also reports 72 places that drop an error with `_` (TS-E02), most of them in tests.
 
 ### 11. Client errors (guide 5.3)
 
