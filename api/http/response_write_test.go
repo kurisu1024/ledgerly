@@ -3,8 +3,12 @@ package http_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -36,15 +40,27 @@ func TestResponseWriteFailureIsLogged(t *testing.T) {
 	defer closeServer(t, server)
 
 	req := httptest.NewRequest(http.MethodGet, "/v1/export?as-of=2026-01-01T00:00:00Z", nil)
-	req.Header.Set("Authorization", "Bearer "+createJWT(uuid.New()))
+	token := createJWT(uuid.New())
+	req.Header.Set("Authorization", "Bearer "+token)
 	server.ServeHTTP(&failingWriter{header: http.Header{}}, req)
 
 	entries := logs.FilterMessageSnippet("response body").All()
 	if len(entries) != 1 {
 		t.Fatalf("expected 1 log entry for the failed response write, got %d", len(entries))
 	}
-	// The path only: the query string stays out of the log.
-	if got := entries[0].ContextMap()["path"]; got != "/v1/export" {
-		t.Fatalf("path field = %v, want /v1/export", got)
+	fields := entries[0].ContextMap()
+	if got := fields["path"]; got != "/v1/export" {
+		t.Errorf("path field = %v, want /v1/export", got)
+	}
+	if got, want := slices.Sorted(maps.Keys(fields)), []string{"error", "path"}; !slices.Equal(got, want) {
+		t.Errorf("log fields = %v, want exactly %v", got, want)
+	}
+
+	// Each part of the token is checked, so logging only one part fails too.
+	logged := entries[0].Message + fmt.Sprint(fields)
+	for _, secret := range append(strings.Split(token, "."), req.URL.RawQuery) {
+		if strings.Contains(logged, secret) {
+			t.Errorf("log entry contains %q from the request: %s", secret, logged)
+		}
 	}
 }
