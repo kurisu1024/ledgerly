@@ -88,7 +88,11 @@ func (s *T) Run(ctx context.Context) error {
 	cfg := httpapi.DefaultConfig()
 	cfg.AllowUnverifiedJWT = true
 	handler := httpapi.New(ctx, stor, ruleStore, cfg, log)
-	defer handler.Close()
+	defer func() {
+		if err := handler.Close(); err != nil {
+			log.Error("failed to close the HTTP handler", zap.Error(err))
+		}
+	}()
 
 	// Create HTTP server
 	server := &http.Server{
