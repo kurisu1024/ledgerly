@@ -48,7 +48,7 @@ func TestEventsPostSuccess(t *testing.T) {
 			t.Errorf("failed to unmarshal posted body: %v", err)
 		}
 		w.WriteHeader(http.StatusAccepted)
-		json.NewEncoder(w).Encode(sampleEvent())
+		writeJSON(t, w, sampleEvent())
 	}))
 	defer srv.Close()
 
@@ -82,7 +82,7 @@ func TestEventsPostSuccess(t *testing.T) {
 func TestEventsPostFromStdin(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
-		json.NewEncoder(w).Encode(sampleEvent())
+		writeJSON(t, w, sampleEvent())
 	}))
 	defer srv.Close()
 
