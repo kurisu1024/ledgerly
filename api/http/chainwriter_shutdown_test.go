@@ -93,7 +93,7 @@ func TestChainWriter_SurvivesParentContextCancellation(t *testing.T) {
 	// cancelled first, then the handler is closed — exactly the order in
 	// service.Run's `defer handler.Close()` after ctx.Done() fires.
 	cancel()
-	server.Close()
+	closeServer(t, server)
 
 	if got := store.blockCount(); got == 0 {
 		t.Fatalf("expected the buffered event to survive parent-ctx cancellation before Close, but storage received %d blocks", got)
@@ -158,14 +158,14 @@ func TestChainWriter_ShutdownFlushIsBounded(t *testing.T) {
 	// Same shutdown order as service.Run: cancel the run ctx, then Close.
 	cancel()
 
-	done := make(chan struct{})
-	go func() {
-		server.Close()
-		close(done)
-	}()
+	done := make(chan error, 1)
+	go func() { done <- server.Close() }()
 
 	select {
-	case <-done:
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("server.Close(): %v", err)
+		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Close did not return within 5s: shutdown flush is unbounded against a hung storage backend")
 	}

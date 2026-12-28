@@ -58,6 +58,14 @@ func testConfig() apihttp.Config {
 	return cfg
 }
 
+// closeServer closes the server and fails the test if Close reports an error.
+func closeServer(t *testing.T, server *apihttp.T) {
+	t.Helper()
+	if err := server.Close(); err != nil {
+		t.Errorf("server.Close(): %v", err)
+	}
+}
+
 // createJWT creates an RS256-signed JWT for testing.
 func createJWT(tenantID uuid.UUID) string {
 	return signJWT(jwt.MapClaims{
@@ -94,7 +102,7 @@ func TestEndToEnd_CreateAndExportEvents(t *testing.T) {
 	}
 
 	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 	eventCount := 5
@@ -167,7 +175,7 @@ func TestEndToEnd_CreateAndExportEvents(t *testing.T) {
 			if event.ChainID == "" {
 				t.Fatalf("\t%s\tEvent %d is missing chain ID", fail, i)
 			}
-			if event.EventHash == nil || len(event.EventHash) == 0 {
+			if len(event.EventHash) == 0 {
 				t.Fatalf("\t%s\tEvent %d is missing event hash", fail, i)
 			}
 			if event.TenantID != tenantID.String() {
@@ -195,7 +203,7 @@ func TestEndToEnd_MultipleTenants(t *testing.T) {
 	}
 
 	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenant1 := uuid.New()
 	tenant2 := uuid.New()
@@ -246,7 +254,9 @@ func TestEndToEnd_MultipleTenants(t *testing.T) {
 			server.ServeHTTP(w, req)
 
 			var events []Event
-			json.NewDecoder(w.Body).Decode(&events)
+			if err := json.NewDecoder(w.Body).Decode(&events); err != nil {
+				t.Fatalf("\t%s\tDecode export response: %v", fail, err)
+			}
 
 			if len(events) != 3 {
 				t.Fatalf("\t%s\tTenant %d expected 3 events, got %d", fail, tenantIdx, len(events))
@@ -300,7 +310,7 @@ func TestEndToEnd_GracefulShutdown(t *testing.T) {
 			server.ServeHTTP(w, req)
 		}
 
-		server.Close()
+		closeServer(t, server)
 
 		// Give it a moment to complete shutdown
 		time.Sleep(100 * time.Millisecond)
@@ -314,11 +324,13 @@ func TestEndToEnd_GracefulShutdown(t *testing.T) {
 
 		// Create new server just to use the export handler
 		server2 := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
-		defer server2.Close()
+		defer closeServer(t, server2)
 		server2.ServeHTTP(w, req)
 
 		var events []Event
-		json.NewDecoder(w.Body).Decode(&events)
+		if err := json.NewDecoder(w.Body).Decode(&events); err != nil {
+			t.Fatalf("\t%s\tDecode export response: %v", fail, err)
+		}
 
 		if len(events) != 3 {
 			t.Fatalf("\t%s\tExpected 3 events after shutdown, got %d", fail, len(events))
@@ -341,7 +353,7 @@ func TestEndToEnd_RuleLifecycleChained(t *testing.T) {
 	cfg.FlushInterval = time.Hour
 
 	server, store, _ := newRuleServer(ctx, cfg)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 

@@ -25,7 +25,7 @@ func TestCreateEvent(t *testing.T) {
 	logger, _ := zap.NewDevelopment()
 	cfg := testConfig()
 	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 
@@ -95,7 +95,7 @@ func TestExportEvents(t *testing.T) {
 	cfg := testConfig()
 	cfg.FlushInterval = 100 * time.Millisecond
 	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 
@@ -170,7 +170,7 @@ func TestMissingAuthHeader(t *testing.T) {
 	logger, _ := zap.NewDevelopment()
 	cfg := testConfig()
 	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	{
 		t.Log("\tWhen creating an event without Authorization header")
@@ -198,7 +198,7 @@ func TestInvalidTenantID(t *testing.T) {
 	logger, _ := zap.NewDevelopment()
 	cfg := testConfig()
 	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	{
 		t.Log("\tWhen creating an event with an invalid JWT token")

@@ -64,7 +64,7 @@ func TestCreateEvent_OversizedBody_413(t *testing.T) {
 	cfg := testConfig()
 	cfg.FlushInterval = 50 * time.Millisecond
 	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 
@@ -129,7 +129,7 @@ func TestCreateEvent_NormalBody_202(t *testing.T) {
 	logger, _ := zap.NewDevelopment()
 	cfg := testConfig()
 	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 

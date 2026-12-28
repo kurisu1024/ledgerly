@@ -66,7 +66,7 @@ func TestRulesCRUD_RoundTrip(t *testing.T) {
 	defer cancel()
 
 	server, _, _ := newRuleServer(ctx, testConfig())
-	defer server.Close()
+	defer closeServer(t, server)
 	tenantID := uuid.New()
 
 	t.Log("\tWhen creating a rule via POST /v1/rules")
@@ -132,7 +132,7 @@ func TestRules_CrossTenant_404(t *testing.T) {
 	defer cancel()
 
 	server, _, _ := newRuleServer(ctx, testConfig())
-	defer server.Close()
+	defer closeServer(t, server)
 
 	owner := uuid.New()
 	intruder := uuid.New()
@@ -171,7 +171,7 @@ func TestRules_ETag_IfNoneMatch(t *testing.T) {
 	defer cancel()
 
 	server, _, _ := newRuleServer(ctx, testConfig())
-	defer server.Close()
+	defer closeServer(t, server)
 	tenantID := uuid.New()
 
 	createW := doJSON(t, server, http.MethodPost, "/v1/rules", tenantID, newTestRule("project.delete"))
@@ -225,7 +225,7 @@ func TestRuleMutation_QueueFull_503_StoreUnchanged(t *testing.T) {
 	cfg := testConfig()
 	cfg.QueueSize = 1
 	server, _, ruleStore := newRuleServer(workerCtx, cfg)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 
@@ -297,7 +297,7 @@ func TestRules_ChainedAuditEvent_OnCreate(t *testing.T) {
 	cfg.ChainSize = 100
 	cfg.FlushInterval = time.Hour
 	server, store, _ := newRuleServer(ctx, cfg)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 
@@ -382,7 +382,7 @@ func TestRuleMutation_OversizedBody_413(t *testing.T) {
 	cfg.ChainSize = 1000
 	cfg.FlushInterval = time.Hour
 	server, store, ruleStore := newRuleServer(ctx, cfg)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 
@@ -453,7 +453,7 @@ func TestRules_PerTenantCap(t *testing.T) {
 	defer cancel()
 
 	server, _, ruleStore := newRuleServer(ctx, testConfig())
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 

@@ -118,7 +118,7 @@ func TestExportEvents_AsOf_NoParamByteIdentical(t *testing.T) {
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
 	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 	base := time.Date(2025, 6, 1, 10, 0, 0, 0, time.UTC)
@@ -152,7 +152,7 @@ func TestExportEvents_AsOf_MalformedReturns400(t *testing.T) {
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
 	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 
@@ -185,7 +185,7 @@ func TestExportEvents_AsOf_MultiBlockCut(t *testing.T) {
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
 	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 	base := time.Date(2025, 6, 1, 10, 0, 0, 0, time.UTC)
@@ -249,7 +249,7 @@ func TestExportEvents_AsOf_BlockIDComposition(t *testing.T) {
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
 	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 	base := time.Date(2025, 6, 1, 10, 0, 0, 0, time.UTC)
@@ -300,7 +300,7 @@ func TestExportEvents_AsOf_Unauthorized(t *testing.T) {
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
 	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	t.Log("\tWhen exporting with as-of but no Authorization header")
 	req := httptest.NewRequest(http.MethodGet, "/v1/export?as-of="+time.Now().UTC().Format(time.RFC3339Nano), nil)
@@ -324,7 +324,7 @@ func TestExportEvents_AsOf_TenantIsolation(t *testing.T) {
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
 	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenant1 := uuid.New()
 	tenant2 := uuid.New()
@@ -375,7 +375,7 @@ func TestExportEvents_AsOf_FlushContract(t *testing.T) {
 	cfg := testConfig()
 	cfg.FlushInterval = time.Hour
 	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 
