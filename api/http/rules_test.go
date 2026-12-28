@@ -284,6 +284,62 @@ func TestRuleMutation_QueueFull_503_StoreUnchanged(t *testing.T) {
 	t.Logf("\t%s\tQueue-full mutation correctly aborted, store unchanged", pass)
 }
 
+// sharedSliceRuleStore hands the mutate function its own slice, not a copy.
+// The storage.RuleStore interface allows that. The embedded interface is nil:
+// only MutateRules is called.
+type sharedSliceRuleStore struct {
+	storage.RuleStore
+	rules []domainrules.Rule
+}
+
+func (s *sharedSliceRuleStore) MutateRules(_ context.Context, _ uuid.UUID, fn storage.MutateRulesFunc) ([]domainrules.Rule, error) {
+	updated, err := fn(s.rules)
+	if err != nil {
+		return nil, err
+	}
+	s.rules = updated
+	return updated, nil
+}
+
+// TestCreateRuleRejectedLeavesStoreSliceUnchanged pins one rule: a rejected
+// create writes nothing into the slice the store shared, spare capacity included.
+func TestCreateRuleRejectedLeavesStoreSliceUnchanged(t *testing.T) {
+	workerCtx, cancelWorker := context.WithCancel(context.Background())
+
+	// Length 1 and capacity 2: an append to this slice writes into its array.
+	backing := make([]domainrules.Rule, 2)
+	backing[0] = domainrules.Rule{ID: uuid.New(), SchemaVersion: domainrules.SchemaVersion}
+	ruleStore := &sharedSliceRuleStore{rules: backing[:1]}
+
+	// With no buffer and no worker to receive, every audit enqueue finds a full queue.
+	cfg := testConfig()
+	cfg.QueueSize = 0
+	server := apihttp.New(workerCtx, memory.New(), ruleStore, cfg, zap.NewNop())
+	defer closeServer(t, server)
+
+	cancelWorker()
+	flushCtx, cancelFlush := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelFlush()
+	for {
+		err := server.Flush(flushCtx)
+		if errors.Is(err, audit.ErrWorkerStopped) {
+			break
+		}
+		if err != nil {
+			t.Fatalf("waiting for the worker to stop: %v", err)
+		}
+	}
+
+	w := doJSON(t, server, http.MethodPost, "/v1/rules", uuid.New(), newTestRule("project.create"))
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 when the audit queue is full, got %d: %s", w.Code, w.Body.String())
+	}
+
+	if got := backing[1]; got.ID != uuid.Nil {
+		t.Fatalf("rejected rule %s (event type %q) was written into the store's slice", got.ID, got.EventType)
+	}
+}
+
 // TestRules_ChainedAuditEvent_OnCreate pins the ADR-0002 requirement that
 // every rule mutation is itself a chained audit event: actor is the JWT
 // subject, resource identifies the rule, metadata carries old/new
