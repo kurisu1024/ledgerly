@@ -35,11 +35,16 @@ func TestResponseWriteFailureIsLogged(t *testing.T) {
 	server := apihttp.New(ctx, memory.New(), memory.NewRules(), testConfig(), zap.New(core))
 	defer closeServer(t, server)
 
-	req := httptest.NewRequest(http.MethodGet, "/v1/export", nil)
+	req := httptest.NewRequest(http.MethodGet, "/v1/export?as-of=2026-01-01T00:00:00Z", nil)
 	req.Header.Set("Authorization", "Bearer "+createJWT(uuid.New()))
 	server.ServeHTTP(&failingWriter{header: http.Header{}}, req)
 
-	if got := logs.FilterMessageSnippet("response body").Len(); got != 1 {
-		t.Fatalf("expected 1 log entry for the failed response write, got %d", got)
+	entries := logs.FilterMessageSnippet("response body").All()
+	if len(entries) != 1 {
+		t.Fatalf("expected 1 log entry for the failed response write, got %d", len(entries))
+	}
+	// The path only: the query string stays out of the log.
+	if got := entries[0].ContextMap()["path"]; got != "/v1/export" {
+		t.Fatalf("path field = %v, want /v1/export", got)
 	}
 }

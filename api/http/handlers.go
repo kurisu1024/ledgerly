@@ -67,7 +67,7 @@ func (t *T) CreateEvent(w http.ResponseWriter, r *http.Request) {
 	// Return the created event (it will be processed asynchronously)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
-	t.writeJSON(w, events.FromAuditEvent(auditEvent))
+	t.writeJSON(w, r, events.FromAuditEvent(auditEvent))
 }
 
 // ExportEvents handles GET requests to export all events for a specific tenant.
@@ -135,13 +135,13 @@ func (t *T) ExportEvents(w http.ResponseWriter, r *http.Request) {
 
 	// Return events as JSON
 	w.Header().Set("Content-Type", "application/json")
-	t.writeJSON(w, allEvents)
+	t.writeJSON(w, r, allEvents)
 }
 
 // writeJSON encodes v as the response body. It logs a failure, because by then
 // the response may already be partly sent.
-func (t *T) writeJSON(w http.ResponseWriter, v any) {
+func (t *T) writeJSON(w http.ResponseWriter, r *http.Request, v any) {
 	if err := json.NewEncoder(w).Encode(v); err != nil {
-		t.logger.Warn("failed to write response body", zap.Error(err))
+		t.logger.Warn("failed to write response body", zap.String("path", r.URL.Path), zap.Error(err))
 	}
 }
