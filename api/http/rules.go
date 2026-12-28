@@ -122,7 +122,9 @@ func (t *T) CreateRule(w http.ResponseWriter, r *http.Request) {
 		if len(current) >= domain.MaxRulesPerTenant {
 			return nil, domain.ErrTooManyRules
 		}
-		next := append(current, rule)
+		next := make([]domain.Rule, 0, len(current)+1)
+		next = append(next, current...)
+		next = append(next, rule)
 		if err := t.enqueueRuleAudit(tenantID, subject, domain.ActionRuleCreated, rule.ID, nil, &rule, next); err != nil {
 			return nil, err
 		}
