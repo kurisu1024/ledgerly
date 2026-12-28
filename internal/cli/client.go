@@ -27,7 +27,8 @@ func doAuthed(deps Deps, req *http.Request, token string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("request %s %s failed: %w", req.Method, req.URL.Path, err)
 	}
-	defer resp.Body.Close()
+	// The body is read in full below, so a close error carries nothing.
+	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {

@@ -55,13 +55,14 @@ func runEventsPost(cmd *cobra.Command, deps Deps, conn *connection, file string)
 		return fmt.Errorf("events post: no server URL configured (--server-url or %s)", EnvServerURL)
 	}
 
-	var input io.Reader = cmd.InOrStdin()
+	input := cmd.InOrStdin()
 	if file != "" {
 		f, err := os.Open(file)
 		if err != nil {
 			return fmt.Errorf("events post: failed to open --file: %w", err)
 		}
-		defer f.Close()
+		// The file is only read, so a close error cannot mean lost data.
+		defer func() { _ = f.Close() }()
 		input = f
 	}
 
@@ -83,7 +84,8 @@ func runEventsPost(cmd *cobra.Command, deps Deps, conn *connection, file string)
 		if _, err := postJSON(deps, url, conn.token(), body); err != nil {
 			return fmt.Errorf("events post: event %d: %w", i, err)
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "accepted event %d (action %q) — queued for asynchronous write\n", i, ev.Action)
+		// The event is already accepted by the server; a failed status line must not stop the remaining posts.
+		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "accepted event %d (action %q) — queued for asynchronous write\n", i, ev.Action)
 	}
 	return nil
 }

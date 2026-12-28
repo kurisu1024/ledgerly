@@ -96,10 +96,14 @@ func runExport(cmd *cobra.Command, deps Deps, conn *connection, blockID, output,
 // per event.
 func renderEventsTable(w io.Writer, evs []events.Event) error {
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tCHAIN-ID\tTENANT-ID\tOCCURRED-AT\tACTION")
+	if _, err := fmt.Fprintln(tw, "ID\tCHAIN-ID\tTENANT-ID\tOCCURRED-AT\tACTION"); err != nil {
+		return err
+	}
 	for _, ev := range evs {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n",
-			ev.ID, ev.ChainID, ev.TenantID, ev.OccurredAt.Format(time.RFC3339), ev.Action)
+		if _, err := fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n",
+			ev.ID, ev.ChainID, ev.TenantID, ev.OccurredAt.Format(time.RFC3339), ev.Action); err != nil {
+			return err
+		}
 	}
 	return tw.Flush()
 }

@@ -1,8 +1,8 @@
 // Package cli implements the ledgerly-cli commands: token, events post,
-// export, and verify. Every command takes an injectable Deps so the real
-// binary and tests share the exact same command wiring — tests supply a fake
-// HTTPClient/Now and use cobra's SetIn/SetOut/SetErr instead of the process's
-// real stdio.
+// export, and verify. The commands that reach the network or the clock take an
+// injectable Deps so the real binary and tests share the exact same command
+// wiring — tests supply a fake HTTPClient/Now and use cobra's
+// SetIn/SetOut/SetErr instead of the process's real stdio.
 package cli
 
 import (
@@ -13,9 +13,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Deps are the injectable dependencies every ledgerly-cli command uses so
-// command logic never reaches for globals (http.DefaultClient, time.Now)
-// directly.
+// Deps are the injectable dependencies of the commands that reach the network
+// (events post, export) or the clock (token), so their logic never reaches for
+// globals (http.DefaultClient, time.Now) directly.
 type Deps struct {
 	HTTPClient *http.Client
 	Now        func() time.Time
@@ -80,7 +80,7 @@ func NewRootCmd(deps Deps) *cobra.Command {
 	root.AddCommand(newTokenCmd(deps))
 	root.AddCommand(newEventsCmd(deps, conn))
 	root.AddCommand(newExportCmd(deps, conn))
-	root.AddCommand(newVerifyCmd(deps))
+	root.AddCommand(newVerifyCmd())
 
 	return root
 }
