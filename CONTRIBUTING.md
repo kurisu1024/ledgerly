@@ -20,7 +20,7 @@ make ci
 `make ci` runs three steps in order:
 
 1. `make tidy` fails if `go mod tidy` would change a `go.mod` or `go.sum`.
-2. `make lint` runs golangci-lint on the lines you changed since `origin/main`.
+2. `make lint` runs golangci-lint on every line of both Go modules.
 3. `make test` runs `go fmt`, `go vet` and the tests of both Go modules with the race detector, then the web tests.
 
 To run one test:

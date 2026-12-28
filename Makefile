@@ -4,9 +4,9 @@
 # golangci-lint runs from a pinned version, so every machine and CI use the same one.
 GOLANGCI_LINT = go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
-# Lint reports only lines changed since this ref, because 30 older findings remain
-# (docs/go-guide-violations.md, group 12). `make lint LINT_BASE=` reports every line.
-LINT_BASE ?= origin/main
+# Lint reports every line. Set LINT_BASE to a ref to see only lines changed since it:
+# make lint LINT_BASE=origin/main
+LINT_BASE ?=
 LINT_NEW = $(if $(LINT_BASE),--new-from-merge-base=$(LINT_BASE),)
 
 .PHONY: ci

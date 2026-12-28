@@ -51,7 +51,7 @@ Production code does not call `panic`. A function that can fail returns an error
 
 **Why:** a panic in a library takes the decision away from the caller. An audit log that stops with a stack trace cannot flush the events it has already accepted with a 202.
 
-Today `cmd/ledgerly/main.go:15` and `service/service.go:34` panic. `main` is the one place that may end the process. It prints the error and calls `os.Exit(1)`.
+Today `cmd/ledgerly/main.go:15` and `service/service.go:33` panic. `main` is the one place that may end the process. It prints the error and calls `os.Exit(1)`.
 
 ### 2.3 No setup in `init`
 
@@ -59,7 +59,7 @@ Today `cmd/ledgerly/main.go:15` and `service/service.go:34` panic. `main` is the
 
 **Why:** `init` runs when a package is imported, before `main` and before any test can change an input. It cannot return an error, so its only way to fail is a panic.
 
-Today `service/service.go:27` builds the logger in `init`, and that is where the panic in 2.2 comes from. One fix removes both.
+Today `service/service.go:26` builds the logger in `init`, and that is where the panic in 2.2 comes from. One fix removes both.
 
 An `init` that fills a fixed lookup table from constants is allowed. It has no input and cannot fail.
 
@@ -132,7 +132,7 @@ When the failed call is in ledgerly's own module, return its error without addin
 
 **Why:** the function that met the outside world already named the call. A second and third wrap give a message like "connecting: creating pool: during pgxpool.NewWithConfig(): ...". The added words say nothing the first wrap did not.
 
-So `service.Run` returns the error of `db.NewPool` as it is (`service/service.go:74` wraps it today).
+So `service.Run` returns the error of `db.NewPool` as it is (`service/service.go:71` wraps it today).
 
 ### 5.3 Errors a client reads are typed, and live in one package
 
@@ -143,7 +143,7 @@ An error has one of two kinds:
 - **A client error** tells the caller what they did wrong. It is a typed value with a status code and a fixed message. Every client error is defined in one package.
 - **An internal error** is anything else. The server logs it with its details and answers 500 with a fixed text.
 
-**Why:** today a handler chooses the status and the text at each of 32 `http.Error` calls. One of them sends `err.Error()` to the client (`api/http/handlers.go:52`), and that text can describe the inside of the server. With one package of client errors, nothing leaves the server unless someone wrote it to be read.
+**Why:** today a handler chooses the status and the text at each of 32 `http.Error` calls. One of them sends `err.Error()` to the client (`api/http/handlers.go:53`), and that text can describe the inside of the server. With one package of client errors, nothing leaves the server unless someone wrote it to be read.
 
 ## 6. Goroutines
 
@@ -165,7 +165,7 @@ func (w *Worker) Stop() {
 
 **Why:** the worker's last flush on shutdown is what keeps accepted events from being lost. If nothing waits for that goroutine, the process can exit in the middle of the flush.
 
-The worker already waits, with `wg.Add(1)` and `go w.start(ctx)` (`internal/audit/worker.go:66`). `wg.Go` does the same in one line and cannot miss the `Add`. The server's listen goroutine has no owner (`service/service.go:106`).
+The worker already waits, with `wg.Add(1)` and `go w.start(ctx)` (`internal/audit/worker.go:63`). `wg.Go` does the same in one line and cannot miss the `Add`. The server's listen goroutine has no owner (`service/service.go:107`).
 
 ### 6.2 A package that starts goroutines checks for leaks
 
@@ -185,7 +185,7 @@ A package's `doc.go` says what the package is for, what it guarantees, and what 
 
 A comment explains a reason the code cannot show: a constraint, an ordering that matters, a choice that looks wrong and is not. A comment does not repeat what the next line does.
 
-**Why:** `// Create HTTP server` over `server := &http.Server{` adds nothing and goes stale. The comment at `service/service.go:66` earns its place: it says a broken connection string must stop startup, because an audit log must not fall back to memory without saying so.
+**Why:** `// Create HTTP server` over `server := &http.Server{` adds nothing and goes stale. The comment at `service/service.go:63` earns its place: it says a broken connection string must stop startup, because an audit log must not fall back to memory without saying so.
 
 This guide does not ban comments inside a file. Ledgerly has comments that carry real warnings, and section 7.3 says where those should end up.
 
@@ -277,12 +277,12 @@ Run `make ci` before you ask for a review. It runs the same checks as CI.
 | Target | What it runs | Blocks a merge |
 |---|---|---|
 | `make tidy` | `go mod tidy` in both modules, then fails if a `go.mod` or `go.sum` changed | Yes |
-| `make lint` | golangci-lint on both modules, with `.golangci.yml` | Yes, for lines changed since `origin/main` |
+| `make lint` | golangci-lint on both modules, with `.golangci.yml` | Yes |
 | `make test` | `go fmt`, `go vet`, the tests of both modules with `-race`, and the web tests | Yes |
 | `make ci` | `tidy`, `lint`, then `test` | Yes |
 | `make tiger` | [Tiger](https://github.com/kapetan-io/tiger) on both modules | No |
 
-**Lint reports only changed lines for now.** The whole codebase has 30 findings that are older than this guide. `make lint LINT_BASE=` reports every finding. When the old findings are fixed, the default changes to report everything.
+**Lint reports every line.** To see only the lines changed since a ref, run `make lint LINT_BASE=origin/main`.
 
 **Why `-race`:** the write path hands events from a request to a worker goroutine. A data race there can corrupt a chain without failing a test.
 
