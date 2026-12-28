@@ -3,8 +3,10 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -152,5 +154,40 @@ func TestVerifyJSONOutputIsKebabCase(t *testing.T) {
 	}
 	if _, ok := raw[0]["chain_id"]; ok {
 		t.Errorf("json output must use kebab-case, not snake_case (found chain_id)")
+	}
+}
+
+// failingStdout is a stdout that refuses every write.
+type failingStdout struct{}
+
+func (failingStdout) Write([]byte) (int, error) {
+	return 0, errors.New("stdout is gone")
+}
+
+func TestVerifyFailedTableRowNamesTheCall(t *testing.T) {
+	dtos := buildVerifyChainDTOs(2, uuid.New())
+	// The table writer holds its output until Flush unless a row contains a
+	// newline. uuid.Parse accepts a UUID wrapped in any two characters, so this
+	// chain ID makes the row write itself reach the failing stdout.
+	for i := range dtos {
+		dtos[i].ChainID = "\n" + dtos[i].ChainID + "\n"
+	}
+	payload, err := json.Marshal(dtos)
+	if err != nil {
+		t.Fatalf("marshal events: %v", err)
+	}
+
+	root := NewRootCmd(DefaultDeps())
+	root.SetArgs([]string{"verify"})
+	root.SetIn(bytes.NewReader(payload))
+	root.SetOut(failingStdout{})
+	var stderr bytes.Buffer
+	root.SetErr(&stderr)
+
+	if code := Run(root); code != 2 {
+		t.Errorf("exit code = %d, want 2", code)
+	}
+	if want := "during fmt.Fprintf(): stdout is gone"; !strings.Contains(stderr.String(), want) {
+		t.Errorf("stderr = %q, want it to contain %q", stderr.String(), want)
 	}
 }

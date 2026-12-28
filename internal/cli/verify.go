@@ -155,12 +155,12 @@ func renderVerifyResults(w io.Writer, results []ChainVerifyResult, output string
 
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 	if _, err := fmt.Fprintln(tw, "CHAIN-ID\tSTATUS\tREASON\tFAILED-INDEX\tLENGTH"); err != nil {
-		return err
+		return fmt.Errorf("during fmt.Fprintln(): %w", err)
 	}
 	for _, r := range results {
 		if _, err := fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\n",
 			r.ChainID, r.Status, r.Reason, r.FailedIndex, r.Length); err != nil {
-			return err
+			return fmt.Errorf("during fmt.Fprintf(): %w", err)
 		}
 	}
 	return tw.Flush()
