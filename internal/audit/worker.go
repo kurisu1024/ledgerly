@@ -24,8 +24,6 @@ type Worker interface {
 	Flush(ctx context.Context) error
 }
 
-type batchInsertFunc func(ctx context.Context, e []*Event) error
-
 func NewBatchInsertWorker(chainSize int, timeout time.Duration, chainWriter EventChainWriter, q chan Event,
 	log *zap.Logger) Worker {
 	return &batchInsertWorker{
@@ -40,16 +38,15 @@ func NewBatchInsertWorker(chainSize int, timeout time.Duration, chainWriter Even
 }
 
 type batchInsertWorker struct {
-	queue      chan Event
-	chainSize  int
-	timeout    time.Duration
-	cancel     context.CancelFunc
-	flushCh    chan chan struct{}
-	stopped    chan struct{}
-	insertFunc batchInsertFunc
-	logger     *zap.Logger
-	wg         sync.WaitGroup
-	w          EventChainWriter
+	queue     chan Event
+	chainSize int
+	timeout   time.Duration
+	cancel    context.CancelFunc
+	flushCh   chan chan struct{}
+	stopped   chan struct{}
+	logger    *zap.Logger
+	wg        sync.WaitGroup
+	w         EventChainWriter
 }
 
 func (w *batchInsertWorker) Stop() {

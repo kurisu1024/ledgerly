@@ -10,7 +10,6 @@ import (
 
 	httpapi "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/db"
-	"github.com/kurisu1024/ledgerly/internal/audit"
 	"github.com/kurisu1024/ledgerly/internal/storage"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"github.com/kurisu1024/ledgerly/internal/storage/postgres"
@@ -57,9 +56,7 @@ func New() Service {
 	return &T{}
 }
 
-type T struct {
-	queue chan audit.Event
-}
+type T struct{}
 
 // Run starts the HTTP server and listens for requests until context is cancelled
 func (s *T) Run(ctx context.Context) error {
