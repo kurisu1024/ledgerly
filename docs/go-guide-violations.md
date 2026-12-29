@@ -19,7 +19,7 @@ A later group is easier when an earlier one is done.
 
 ### 2. Assertions written by hand (guide 8.4)
 
-No test uses testify. There are 612 calls to `t.Errorf`, `t.Fatalf`, `t.Fatal` or `t.Error` across the 43 `_test.go` files of both modules. 37 of those files hold a test function. The other six are two files of shared helpers and the four `export_test.go` files. testify is already in the root `go.mod` as an indirect dependency. `sdk/go` has no dependencies today and gains this one for tests only.
+No test uses testify. There are 606 calls to `t.Errorf`, `t.Fatalf`, `t.Fatal` or `t.Error` across the 43 `_test.go` files of both modules. 37 of those files hold a test function. The other six are two files of shared helpers and the four `export_test.go` files. testify is already in the root `go.mod` as an indirect dependency. `sdk/go` has no dependencies today and gains this one for tests only.
 
 ### 3. Test names and grouping (guide 8.5)
 
