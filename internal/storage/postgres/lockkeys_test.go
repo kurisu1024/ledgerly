@@ -1,9 +1,10 @@
-package postgres
+package postgres_test
 
 import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/kurisu1024/ledgerly/internal/storage/postgres"
 )
 
 // TestAdvisoryLockKeys pins the derivation of the two-arg
@@ -13,8 +14,8 @@ import (
 func TestAdvisoryLockKeys(t *testing.T) {
 	id := uuid.MustParse("01234567-89ab-cdef-0123-456789abcdef")
 
-	k1a, k2a := advisoryLockKeys(id)
-	k1b, k2b := advisoryLockKeys(id)
+	k1a, k2a := postgres.AdvisoryLockKeys(id)
+	k1b, k2b := postgres.AdvisoryLockKeys(id)
 	if k1a != k1b || k2a != k2b {
 		t.Fatalf("advisoryLockKeys not deterministic: (%d,%d) vs (%d,%d)", k1a, k2a, k1b, k2b)
 	}
@@ -23,7 +24,7 @@ func TestAdvisoryLockKeys(t *testing.T) {
 	// must not (it is derived exclusively from the low half).
 	hiFlip := id
 	hiFlip[0] ^= 0x01
-	h1, h2 := advisoryLockKeys(hiFlip)
+	h1, h2 := postgres.AdvisoryLockKeys(hiFlip)
 	if h1 == k1a {
 		t.Fatalf("flipping the high half did not change key1: %d", h1)
 	}
@@ -35,7 +36,7 @@ func TestAdvisoryLockKeys(t *testing.T) {
 	// must not.
 	loFlip := id
 	loFlip[15] ^= 0x01
-	l1, l2 := advisoryLockKeys(loFlip)
+	l1, l2 := postgres.AdvisoryLockKeys(loFlip)
 	if l2 == k2a {
 		t.Fatalf("flipping the low half did not change key2: %d", l2)
 	}
