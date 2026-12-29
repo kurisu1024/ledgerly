@@ -16,11 +16,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 
 	apirules "github.com/kurisu1024/ledgerly/api/rules"
 	domain "github.com/kurisu1024/ledgerly/internal/rules"
+	"github.com/stretchr/testify/require"
 )
 
 func conformancePath(t *testing.T, name string) string {
@@ -32,9 +32,7 @@ func conformancePath(t *testing.T, name string) string {
 func loadFixtureBytes(t *testing.T, name string) []byte {
 	t.Helper()
 	b, err := os.ReadFile(conformancePath(t, name))
-	if err != nil {
-		t.Fatalf("reading fixture %s: %v", name, err)
-	}
+	require.NoError(t, err, "reading fixture %s: %v", name, err)
 	return b
 }
 
@@ -50,38 +48,29 @@ func TestConformanceFixtures_MatcherRuleLists_RoundTripThroughAPIRules(t *testin
 	raw := loadFixtureBytes(t, "matcher.json")
 
 	var cases []matcherFixtureCase
-	if err := json.Unmarshal(raw, &cases); err != nil {
-		t.Fatalf("decoding sdk/conformance/matcher.json: %v", err)
-	}
-	if len(cases) == 0 {
-		t.Fatal("expected at least one matcher conformance case, got none")
-	}
+	err := json.Unmarshal(raw, &cases)
+	require.NoError(t, err, "decoding sdk/conformance/matcher.json: %v", err)
+	require.NotEmpty(t, cases, "expected at least one matcher conformance case, got none")
 
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
 			for _, rule := range c.Rules {
-				if rule.SchemaVersion != domain.SchemaVersion {
-					t.Fatalf("rule %q: fixture schema-version %d does not match server domain.SchemaVersion %d", rule.ID, rule.SchemaVersion, domain.SchemaVersion)
-				}
+				require.Equal(t, domain.SchemaVersion, rule.SchemaVersion,
+					"rule %q: fixture schema-version %d does not match server domain.SchemaVersion %d", rule.ID, rule.SchemaVersion, domain.SchemaVersion)
 			}
 
 			encoded, err := json.Marshal(c.Rules)
-			if err != nil {
-				t.Fatalf("re-encoding fixture rule list: %v", err)
-			}
+			require.NoError(t, err, "re-encoding fixture rule list: %v", err)
 
 			var roundTripped []apirules.Rule
-			if err := json.Unmarshal(encoded, &roundTripped); err != nil {
-				t.Fatalf("decoding re-encoded fixture rule list: %v", err)
-			}
+			err = json.Unmarshal(encoded, &roundTripped)
+			require.NoError(t, err, "decoding re-encoded fixture rule list: %v", err)
 
-			if len(roundTripped) != len(c.Rules) {
-				t.Fatalf("expected %d rules to round-trip, got %d", len(c.Rules), len(roundTripped))
-			}
+			require.Len(t, roundTripped, len(c.Rules),
+				"expected %d rules to round-trip, got %d", len(c.Rules), len(roundTripped))
 			for i := range c.Rules {
-				if !reflect.DeepEqual(roundTripped[i], c.Rules[i]) {
-					t.Fatalf("rule %d did not round-trip: want %+v, got %+v", i, c.Rules[i], roundTripped[i])
-				}
+				require.Equal(t, c.Rules[i], roundTripped[i],
+					"rule %d did not round-trip: want %+v, got %+v", i, c.Rules[i], roundTripped[i])
 			}
 		})
 	}
@@ -98,31 +87,23 @@ func TestConformanceFixtures_EnvelopeSchemaVersion_MatchesServerRefusalRule(t *t
 	raw := loadFixtureBytes(t, "envelope.json")
 
 	var cases []envelopeFixtureCase
-	if err := json.Unmarshal(raw, &cases); err != nil {
-		t.Fatalf("decoding sdk/conformance/envelope.json: %v", err)
-	}
-	if len(cases) == 0 {
-		t.Fatal("expected at least one envelope conformance case, got none")
-	}
+	err := json.Unmarshal(raw, &cases)
+	require.NoError(t, err, "decoding sdk/conformance/envelope.json: %v", err)
+	require.NotEmpty(t, cases, "expected at least one envelope conformance case, got none")
 
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
 			accepted := c.Envelope.SchemaVersion == domain.SchemaVersion
-			if accepted != c.Accepted {
-				t.Fatalf("envelope schema-version %d: fixture says accepted=%v, server rule (== %d) says %v", c.Envelope.SchemaVersion, c.Accepted, domain.SchemaVersion, accepted)
-			}
+			require.Equal(t, c.Accepted, accepted,
+				"envelope schema-version %d: fixture says accepted=%v, server rule (== %d) says %v", c.Envelope.SchemaVersion, c.Accepted, domain.SchemaVersion, accepted)
 
 			encoded, err := json.Marshal(c.Envelope)
-			if err != nil {
-				t.Fatalf("re-encoding fixture envelope: %v", err)
-			}
+			require.NoError(t, err, "re-encoding fixture envelope: %v", err)
 			var roundTripped apirules.RuleList
-			if err := json.Unmarshal(encoded, &roundTripped); err != nil {
-				t.Fatalf("decoding re-encoded fixture envelope: %v", err)
-			}
-			if roundTripped.SchemaVersion != c.Envelope.SchemaVersion {
-				t.Fatalf("envelope schema-version did not round-trip: want %d, got %d", c.Envelope.SchemaVersion, roundTripped.SchemaVersion)
-			}
+			err = json.Unmarshal(encoded, &roundTripped)
+			require.NoError(t, err, "decoding re-encoded fixture envelope: %v", err)
+			require.Equal(t, c.Envelope.SchemaVersion, roundTripped.SchemaVersion,
+				"envelope schema-version did not round-trip: want %d, got %d", c.Envelope.SchemaVersion, roundTripped.SchemaVersion)
 		})
 	}
 }
