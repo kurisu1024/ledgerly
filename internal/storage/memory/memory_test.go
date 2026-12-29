@@ -8,10 +8,11 @@ import (
 	"github.com/kurisu1024/ledgerly/internal/audit"
 	"github.com/kurisu1024/ledgerly/internal/storage"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 var pass = "\u2705"
-var fail = "\u274C"
 
 func TestWriteAndFetchBlock(t *testing.T) {
 	t.Log("\tGiven an in-memory storage")
@@ -38,28 +39,21 @@ func TestWriteAndFetchBlock(t *testing.T) {
 	}
 
 	t.Log("\tWhen writing a block")
-	if err := store.WriteBlock(ctx, tenantID, block); err != nil {
-		t.Fatalf("\t%s\tFailed to write block: %v", fail, err)
-	}
+	err := store.WriteBlock(ctx, tenantID, block)
+	require.NoError(t, err, "Failed to write block: %v", err)
 	t.Logf("\t%s\tSuccessfully wrote block", pass)
 
 	t.Log("\tWhen fetching the block")
 	fetchedBlock, err := store.FetchBlock(ctx, tenantID, blockID)
-	if err != nil {
-		t.Fatalf("\t%s\tFailed to fetch block: %v", fail, err)
-	}
+	require.NoError(t, err, "Failed to fetch block: %v", err)
 	t.Logf("\t%s\tSuccessfully fetched block", pass)
 
 	t.Log("\tThen the fetched block should match the original")
-	if fetchedBlock.ID != block.ID {
-		t.Errorf("\t%s\tBlock ID mismatch: got %s, want %s", fail, fetchedBlock.ID, block.ID)
-	}
-	if fetchedBlock.TenantID != block.TenantID {
-		t.Errorf("\t%s\tTenant ID mismatch: got %s, want %s", fail, fetchedBlock.TenantID, block.TenantID)
-	}
-	if len(fetchedBlock.Chain.Events) != len(block.Chain.Events) {
-		t.Errorf("\t%s\tEvent count mismatch: got %d, want %d", fail, len(fetchedBlock.Chain.Events), len(block.Chain.Events))
-	}
+	assert.Equal(t, block.ID, fetchedBlock.ID, "Block ID mismatch: got %s, want %s", fetchedBlock.ID, block.ID)
+	assert.Equal(t, block.TenantID, fetchedBlock.TenantID,
+		"Tenant ID mismatch: got %s, want %s", fetchedBlock.TenantID, block.TenantID)
+	assert.Len(t, fetchedBlock.Chain.Events, len(block.Chain.Events),
+		"Event count mismatch: got %d, want %d", len(fetchedBlock.Chain.Events), len(block.Chain.Events))
 	t.Logf("\t%s\tFetched block matches original", pass)
 }
 
@@ -92,34 +86,23 @@ func TestFetchBlocks(t *testing.T) {
 			Chain:    chain,
 		}
 
-		if err := store.WriteBlock(ctx, tenantID, block); err != nil {
-			t.Fatalf("\t%s\tFailed to write block %d: %v", fail, i, err)
-		}
+		err := store.WriteBlock(ctx, tenantID, block)
+		require.NoError(t, err, "Failed to write block %d: %v", i, err)
 	}
 
 	t.Log("\tWhen fetching all blocks for a tenant")
 	blocks, err := store.FetchBlocks(ctx, tenantID, storage.FetchOptions{})
-	if err != nil {
-		t.Fatalf("\t%s\tFailed to fetch blocks: %v", fail, err)
-	}
-	if len(blocks) != 3 {
-		t.Fatalf("\t%s\tExpected 3 blocks, got %d", fail, len(blocks))
-	}
+	require.NoError(t, err, "Failed to fetch blocks: %v", err)
+	require.Len(t, blocks, 3, "Expected 3 blocks, got %d", len(blocks))
 	t.Logf("\t%s\tSuccessfully fetched all blocks", pass)
 
 	t.Log("\tWhen fetching blocks with a filter")
 	blocks, err = store.FetchBlocks(ctx, tenantID, storage.FetchOptions{
 		BlockIDs: []uuid.UUID{blockIDs[0]},
 	})
-	if err != nil {
-		t.Fatalf("\t%s\tFailed to fetch filtered blocks: %v", fail, err)
-	}
-	if len(blocks) != 1 {
-		t.Fatalf("\t%s\tExpected 1 block, got %d", fail, len(blocks))
-	}
-	if blocks[0].ID != blockIDs[0] {
-		t.Errorf("\t%s\tExpected block ID %s, got %s", fail, blockIDs[0], blocks[0].ID)
-	}
+	require.NoError(t, err, "Failed to fetch filtered blocks: %v", err)
+	require.Len(t, blocks, 1, "Expected 1 block, got %d", len(blocks))
+	assert.Equal(t, blockIDs[0], blocks[0].ID, "Expected block ID %s, got %s", blockIDs[0], blocks[0].ID)
 	t.Logf("\t%s\tSuccessfully fetched filtered blocks", pass)
 }
 
@@ -133,8 +116,6 @@ func TestFetchNonExistentBlock(t *testing.T) {
 
 	t.Log("\tWhen fetching a non-existent block")
 	_, err := store.FetchBlock(ctx, tenantID, blockID)
-	if err == nil {
-		t.Fatalf("\t%s\tExpected error for non-existent block, got nil", fail)
-	}
+	require.Error(t, err, "Expected error for non-existent block, got nil")
 	t.Logf("\t%s\tCorrectly returned error for non-existent block", pass)
 }
