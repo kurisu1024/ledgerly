@@ -63,7 +63,7 @@ Seven direct calls to `time.Now()` outside tests.
 | `api/http/logger.go:39` | Request duration |
 | `sdk/go/handler.go:221`, `sdk/go/handler.go:432`, `sdk/go/handler.go:457` | Start time, `OccurredAt` and log records in the SDK |
 
-Tiger also reports 4 places where a call runs for each entry of a map in an order that changes from run to run (TS-T02), for example `internal/audit/worker.go:138`.
+Tiger also reports 5 places where a call runs for each entry of a map in an order that changes from run to run (TS-T02), for example `internal/audit/worker.go:138`.
 
 ### 9. Goroutines (guide 6.1, 6.2)
 
