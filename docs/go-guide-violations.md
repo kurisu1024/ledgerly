@@ -2,7 +2,7 @@
 
 This file lists where ledgerly's Go code departs from [go-guide.md](go-guide.md). It is the work list for bringing the old code in line. Each group is sized to become one issue and one pull request.
 
-Measured on 2026-12-28 at commit `bb1c872`. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
+Measured on 2026-12-28 at commit `bb1c872`. The counts in groups 2 and 3 and the Tiger totals were measured again on 2026-12-29, after the tests moved to external packages. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
 
 **Limits for every conversion:** no hashed field, hash order or tenant check changes. Behaviour stays the same, and the tests that pass before the change pass after it.
 
@@ -10,33 +10,20 @@ Measured on 2026-12-28 at commit `bb1c872`. Counts cover both modules unless a r
 
 A later group is easier when an earlier one is done.
 
-1. Tests: groups 1 to 4. Tests through the public API make every later change safe to check.
+1. Tests: groups 2 to 4. Tests through the public API make every later change safe to check.
 2. Construction and dependencies: groups 5 to 9.
 3. Errors: groups 10 and 11.
 4. Documentation: group 13.
 
 ## Tests
 
-### 1. Test files in the package under test (guide 8.3)
-
-17 of 38 test files declare the package they test.
-
-| Where | Files |
-|---|---|
-| `sdk/go` | 9: `counter_test.go`, `coverage_extra_test.go`, `delivery_test.go`, `handler_test.go`, `matcher_conformance_test.go`, `poller_test.go`, `record_test.go`, `seq_test.go`, `transport_test.go` |
-| `internal/cli` | 6: `events_post_test.go`, `export_test.go`, `root_test.go`, `testhelpers_test.go`, `token_test.go`, `verify_test.go` |
-| `api/http` | 1: `subject_internal_test.go` |
-| `internal/storage/postgres` | 1: `lockkeys_internal_test.go` |
-
-`internal/cli/export_test.go` tests the export command. Section 8.3 of the guide gives that file name another meaning, so the file needs a new name.
-
 ### 2. Assertions written by hand (guide 8.4)
 
-No test uses testify. There are 597 calls to `t.Errorf`, `t.Fatalf`, `t.Fatal` or `t.Error` across the 38 test files. testify is already in the root `go.mod` as an indirect dependency. `sdk/go` has no dependencies today and gains this one for tests only.
+No test uses testify. There are 612 calls to `t.Errorf`, `t.Fatalf`, `t.Fatal` or `t.Error` across the 43 `_test.go` files of both modules. 37 of those files hold a test function. The other six are two files of shared helpers and the four `export_test.go` files. testify is already in the root `go.mod` as an indirect dependency. `sdk/go` has no dependencies today and gains this one for tests only.
 
 ### 3. Test names and grouping (guide 8.5)
 
-126 of 168 test functions have an underscore in their name, such as `TestFetchBlock_OtherTenant_NotFound` (`internal/storage/postgres/postgres_test.go:85`). Only 10 calls to `t.Run` exist.
+126 of 171 test functions have an underscore in their name, such as `TestFetchBlock_OtherTenant_NotFound` (`internal/storage/postgres/postgres_test.go:85`). Only 10 calls to `t.Run` exist.
 
 ### 4. No shared storage suite (guide 8.6)
 
@@ -124,4 +111,4 @@ Tiger is advice. These findings map to no rule in the guide, and they are listed
 | TS-L05 | 2 | 0 | A constructor declared before its type |
 | Others | 0 | 9 | TS-T10, TS-N08, TS-S23, TS-S06, TS-S01, TS-C12, one to three each |
 
-Totals from `tiger check ./...`: 362 in the root module and 226 in `sdk/go`.
+Totals from `tiger check ./...`: 368 in the root module and 219 in `sdk/go`.
