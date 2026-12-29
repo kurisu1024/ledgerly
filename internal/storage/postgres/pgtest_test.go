@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/require"
 )
 
 // ============================================================================
@@ -42,17 +43,13 @@ func setupTestSchema(t *testing.T) (dsn, schemaName string) {
 	setup := openTestPool(t, dsn, schemaName)
 	defer setup.Close()
 
-	if _, err := setup.Exec(ctx, "CREATE SCHEMA "+schemaName); err != nil {
-		t.Fatalf("creating schema %s: %v", schemaName, err)
-	}
+	_, err := setup.Exec(ctx, "CREATE SCHEMA "+schemaName)
+	require.NoError(t, err, "creating schema %s: %v", schemaName, err)
 
 	ddl, err := os.ReadFile(schemaSQLPath(t))
-	if err != nil {
-		t.Fatalf("reading db/schema.sql: %v", err)
-	}
-	if _, err := setup.Exec(ctx, string(ddl)); err != nil {
-		t.Fatalf("applying schema.sql to schema %s: %v", schemaName, err)
-	}
+	require.NoError(t, err, "reading db/schema.sql: %v", err)
+	_, err = setup.Exec(ctx, string(ddl))
+	require.NoError(t, err, "applying schema.sql to schema %s: %v", schemaName, err)
 
 	t.Cleanup(func() {
 		cleanup := openTestPool(t, dsn, schemaName)
@@ -73,15 +70,11 @@ func openTestPool(t *testing.T, dsn, schemaName string) *pgxpool.Pool {
 	t.Helper()
 
 	cfg, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
-		t.Fatalf("parsing LEDGERLY_TEST_DSN: %v", err)
-	}
+	require.NoError(t, err, "parsing LEDGERLY_TEST_DSN: %v", err)
 	cfg.ConnConfig.RuntimeParams["search_path"] = schemaName
 
 	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
-	if err != nil {
-		t.Fatalf("connecting to test postgres: %v", err)
-	}
+	require.NoError(t, err, "connecting to test postgres: %v", err)
 	return pool
 }
 
@@ -99,9 +92,8 @@ func newTestPool(t *testing.T) *pgxpool.Pool {
 func randomHex(t *testing.T, n int) string {
 	t.Helper()
 	b := make([]byte, n)
-	if _, err := rand.Read(b); err != nil {
-		t.Fatalf("generating random schema suffix: %v", err)
-	}
+	_, err := rand.Read(b)
+	require.NoError(t, err, "generating random schema suffix: %v", err)
 	return hex.EncodeToString(b)
 }
 
@@ -110,8 +102,6 @@ func randomHex(t *testing.T, n int) string {
 func schemaSQLPath(t *testing.T) string {
 	t.Helper()
 	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("determining db/schema.sql path: runtime.Caller failed")
-	}
+	require.True(t, ok, "determining db/schema.sql path: runtime.Caller failed")
 	return filepath.Join(filepath.Dir(file), "..", "..", "..", "db", "schema.sql")
 }

@@ -1,16 +1,15 @@
 package postgres_test
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"reflect"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/kurisu1024/ledgerly/internal/audit"
 	"github.com/kurisu1024/ledgerly/internal/storage"
 	"github.com/kurisu1024/ledgerly/internal/storage/postgres"
+	"github.com/stretchr/testify/require"
 )
 
 // singleEventChain builds a real, hash-linked one-event chain for
@@ -53,32 +52,22 @@ func TestWriteFetchBlock_RoundTrip(t *testing.T) {
 	chain := multiEventChain(tenantID, 3)
 	block := storage.Block{ID: chain.ID, TenantID: tenantID, Chain: chain}
 
-	if err := store.WriteBlock(ctx, tenantID, block); err != nil {
-		t.Fatalf("WriteBlock: %v", err)
-	}
+	err := store.WriteBlock(ctx, tenantID, block)
+	require.NoError(t, err, "WriteBlock: %v", err)
 
 	got, err := store.FetchBlock(ctx, tenantID, chain.ID)
-	if err != nil {
-		t.Fatalf("FetchBlock: %v", err)
-	}
+	require.NoError(t, err, "FetchBlock: %v", err)
 
-	if !audit.VerifyChain(got.Chain) {
-		t.Fatalf("round-tripped chain failed VerifyChain")
-	}
-	if !reflect.DeepEqual(got.Chain, block.Chain) {
-		t.Fatalf("round-tripped chain does not deep-equal original:\n got:  %+v\n want: %+v", got.Chain, block.Chain)
-	}
+	require.True(t, audit.VerifyChain(got.Chain), "round-tripped chain failed VerifyChain")
+	require.Equal(t, block.Chain, got.Chain,
+		"round-tripped chain does not deep-equal original:\n got:  %+v\n want: %+v", got.Chain, block.Chain)
 	for i := range got.Chain.Events {
-		if !bytes.Equal(got.Chain.Events[i].EventHash, block.Chain.Events[i].EventHash) {
-			t.Fatalf("event %d: EventHash not byte-equal after round trip", i)
-		}
-		if !bytes.Equal(got.Chain.Events[i].PrevHash, block.Chain.Events[i].PrevHash) {
-			t.Fatalf("event %d: PrevHash not byte-equal after round trip", i)
-		}
-		if !got.Chain.Events[i].OccurredAt.Equal(block.Chain.Events[i].OccurredAt) {
-			t.Fatalf("event %d: OccurredAt not preserved at ns precision: got %v, want %v",
-				i, got.Chain.Events[i].OccurredAt, block.Chain.Events[i].OccurredAt)
-		}
+		require.Equal(t, block.Chain.Events[i].EventHash, got.Chain.Events[i].EventHash,
+			"event %d: EventHash not byte-equal after round trip", i)
+		require.Equal(t, block.Chain.Events[i].PrevHash, got.Chain.Events[i].PrevHash,
+			"event %d: PrevHash not byte-equal after round trip", i)
+		require.True(t, got.Chain.Events[i].OccurredAt.Equal(block.Chain.Events[i].OccurredAt),
+			"event %d: OccurredAt not preserved at ns precision: got %v, want %v", i, got.Chain.Events[i].OccurredAt, block.Chain.Events[i].OccurredAt)
 	}
 }
 
@@ -91,13 +80,11 @@ func TestFetchBlock_OtherTenant_NotFound(t *testing.T) {
 	tenantB := uuid.New()
 	chain := singleEventChain(tenantA)
 
-	if err := store.WriteBlock(ctx, tenantA, storage.Block{ID: chain.ID, TenantID: tenantA, Chain: chain}); err != nil {
-		t.Fatalf("WriteBlock: %v", err)
-	}
+	err := store.WriteBlock(ctx, tenantA, storage.Block{ID: chain.ID, TenantID: tenantA, Chain: chain})
+	require.NoError(t, err, "WriteBlock: %v", err)
 
-	if _, err := store.FetchBlock(ctx, tenantB, chain.ID); err == nil {
-		t.Fatalf("expected FetchBlock to fail for tenant B fetching tenant A's block, got nil error")
-	}
+	_, err = store.FetchBlock(ctx, tenantB, chain.ID)
+	require.Error(t, err, "expected FetchBlock to fail for tenant B fetching tenant A's block, got nil error")
 }
 
 func TestFetchBlocks_TenantScoped(t *testing.T) {
@@ -110,35 +97,23 @@ func TestFetchBlocks_TenantScoped(t *testing.T) {
 
 	for i := 0; i < 2; i++ {
 		chain := singleEventChain(tenantA)
-		if err := store.WriteBlock(ctx, tenantA, storage.Block{ID: chain.ID, TenantID: tenantA, Chain: chain}); err != nil {
-			t.Fatalf("WriteBlock tenant A #%d: %v", i, err)
-		}
+		err := store.WriteBlock(ctx, tenantA, storage.Block{ID: chain.ID, TenantID: tenantA, Chain: chain})
+		require.NoError(t, err, "WriteBlock tenant A #%d: %v", i, err)
 	}
 	chainB := singleEventChain(tenantB)
-	if err := store.WriteBlock(ctx, tenantB, storage.Block{ID: chainB.ID, TenantID: tenantB, Chain: chainB}); err != nil {
-		t.Fatalf("WriteBlock tenant B: %v", err)
-	}
+	err := store.WriteBlock(ctx, tenantB, storage.Block{ID: chainB.ID, TenantID: tenantB, Chain: chainB})
+	require.NoError(t, err, "WriteBlock tenant B: %v", err)
 
 	blocksA, err := store.FetchBlocks(ctx, tenantA, storage.FetchOptions{})
-	if err != nil {
-		t.Fatalf("FetchBlocks tenant A: %v", err)
-	}
-	if len(blocksA) != 2 {
-		t.Fatalf("expected 2 blocks for tenant A, got %d", len(blocksA))
-	}
+	require.NoError(t, err, "FetchBlocks tenant A: %v", err)
+	require.Len(t, blocksA, 2, "expected 2 blocks for tenant A, got %d", len(blocksA))
 	for _, b := range blocksA {
-		if b.TenantID != tenantA {
-			t.Fatalf("tenant A's FetchBlocks returned a block for tenant %s", b.TenantID)
-		}
+		require.Equal(t, tenantA, b.TenantID, "tenant A's FetchBlocks returned a block for tenant %s", b.TenantID)
 	}
 
 	blocksB, err := store.FetchBlocks(ctx, tenantB, storage.FetchOptions{})
-	if err != nil {
-		t.Fatalf("FetchBlocks tenant B: %v", err)
-	}
-	if len(blocksB) != 1 {
-		t.Fatalf("expected 1 block for tenant B, got %d", len(blocksB))
-	}
+	require.NoError(t, err, "FetchBlocks tenant B: %v", err)
+	require.Len(t, blocksB, 1, "expected 1 block for tenant B, got %d", len(blocksB))
 }
 
 func TestFetchBlocks_ByIDsAndLimit(t *testing.T) {
@@ -151,35 +126,24 @@ func TestFetchBlocks_ByIDsAndLimit(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		chain := singleEventChain(tenantID)
 		chainIDs = append(chainIDs, chain.ID)
-		if err := store.WriteBlock(ctx, tenantID, storage.Block{ID: chain.ID, TenantID: tenantID, Chain: chain}); err != nil {
-			t.Fatalf("WriteBlock #%d: %v", i, err)
-		}
+		err := store.WriteBlock(ctx, tenantID, storage.Block{ID: chain.ID, TenantID: tenantID, Chain: chain})
+		require.NoError(t, err, "WriteBlock #%d: %v", i, err)
 	}
 
 	filtered, err := store.FetchBlocks(ctx, tenantID, storage.FetchOptions{BlockIDs: chainIDs[:2]})
-	if err != nil {
-		t.Fatalf("FetchBlocks with BlockIDs: %v", err)
-	}
-	if len(filtered) != 2 {
-		t.Fatalf("expected 2 blocks for the requested IDs, got %d", len(filtered))
-	}
+	require.NoError(t, err, "FetchBlocks with BlockIDs: %v", err)
+	require.Len(t, filtered, 2, "expected 2 blocks for the requested IDs, got %d", len(filtered))
 	gotIDs := make(map[uuid.UUID]bool, len(filtered))
 	for _, b := range filtered {
 		gotIDs[b.ID] = true
 	}
 	for _, id := range chainIDs[:2] {
-		if !gotIDs[id] {
-			t.Fatalf("expected block %s in BlockIDs-filtered result, got %v", id, filtered)
-		}
+		require.True(t, gotIDs[id], "expected block %s in BlockIDs-filtered result, got %v", id, filtered)
 	}
 
 	limited, err := store.FetchBlocks(ctx, tenantID, storage.FetchOptions{Limit: 1})
-	if err != nil {
-		t.Fatalf("FetchBlocks with Limit: %v", err)
-	}
-	if len(limited) != 1 {
-		t.Fatalf("expected 1 block with Limit=1, got %d", len(limited))
-	}
+	require.NoError(t, err, "FetchBlocks with Limit: %v", err)
+	require.Len(t, limited, 1, "expected 1 block with Limit=1, got %d", len(limited))
 }
 
 func TestWriteBlock_DuplicateChainRejected(t *testing.T) {
@@ -191,12 +155,10 @@ func TestWriteBlock_DuplicateChainRejected(t *testing.T) {
 	chain := singleEventChain(tenantID)
 	block := storage.Block{ID: chain.ID, TenantID: tenantID, Chain: chain}
 
-	if err := store.WriteBlock(ctx, tenantID, block); err != nil {
-		t.Fatalf("first WriteBlock: %v", err)
-	}
-	if err := store.WriteBlock(ctx, tenantID, block); err == nil {
-		t.Fatalf("expected a second WriteBlock for the same chain ID to be rejected, got nil error")
-	}
+	err := store.WriteBlock(ctx, tenantID, block)
+	require.NoError(t, err, "first WriteBlock: %v", err)
+	require.Error(t, store.WriteBlock(ctx, tenantID, block),
+		"expected a second WriteBlock for the same chain ID to be rejected, got nil error")
 }
 
 // TestImmutability_UpdateDeleteRaise exercises db/schema.sql's forbid_mutation
@@ -210,26 +172,23 @@ func TestImmutability_UpdateDeleteRaise(t *testing.T) {
 	tenantID := uuid.New()
 	chainID := uuid.New()
 
-	if _, err := pool.Exec(ctx,
+	_, err := pool.Exec(ctx,
 		`INSERT INTO audit_events (tenant_id, chain_id, position, event) VALUES ($1, $2, 0, '{}'::jsonb)`,
 		tenantID, chainID,
-	); err != nil {
-		t.Fatalf("seeding audit_events row: %v", err)
-	}
+	)
+	require.NoError(t, err, "seeding audit_events row: %v", err)
 
-	if _, err := pool.Exec(ctx,
+	_, err = pool.Exec(ctx,
 		`UPDATE audit_events SET event = '{"tampered":true}'::jsonb WHERE tenant_id = $1 AND chain_id = $2 AND position = 0`,
 		tenantID, chainID,
-	); err == nil {
-		t.Fatalf("expected UPDATE on audit_events to be rejected by forbid_mutation, got nil error")
-	}
+	)
+	require.Error(t, err, "expected UPDATE on audit_events to be rejected by forbid_mutation, got nil error")
 
-	if _, err := pool.Exec(ctx,
+	_, err = pool.Exec(ctx,
 		`DELETE FROM audit_events WHERE tenant_id = $1 AND chain_id = $2 AND position = 0`,
 		tenantID, chainID,
-	); err == nil {
-		t.Fatalf("expected DELETE on audit_events to be rejected by forbid_mutation, got nil error")
-	}
+	)
+	require.Error(t, err, "expected DELETE on audit_events to be rejected by forbid_mutation, got nil error")
 }
 
 // TestRestartSurvival is the point of issue #25: write chains, close the
@@ -252,9 +211,8 @@ func TestRestartSurvival(t *testing.T) {
 	for i := 0; i < numChains; i++ {
 		chain := multiEventChain(tenantID, 4)
 		wantChainIDs[chain.ID] = true
-		if err := store.WriteBlock(ctx, tenantID, storage.Block{ID: chain.ID, TenantID: tenantID, Chain: chain}); err != nil {
-			t.Fatalf("WriteBlock chain #%d: %v", i, err)
-		}
+		err := store.WriteBlock(ctx, tenantID, storage.Block{ID: chain.ID, TenantID: tenantID, Chain: chain})
+		require.NoError(t, err, "WriteBlock chain #%d: %v", i, err)
 	}
 
 	pool.Close()
@@ -264,18 +222,10 @@ func TestRestartSurvival(t *testing.T) {
 
 	freshStore := postgres.New(freshPool)
 	blocks, err := freshStore.FetchBlocks(ctx, tenantID, storage.FetchOptions{})
-	if err != nil {
-		t.Fatalf("FetchBlocks after restart: %v", err)
-	}
-	if len(blocks) != numChains {
-		t.Fatalf("expected %d chains to survive restart, got %d", numChains, len(blocks))
-	}
+	require.NoError(t, err, "FetchBlocks after restart: %v", err)
+	require.Len(t, blocks, numChains, "expected %d chains to survive restart, got %d", numChains, len(blocks))
 	for _, b := range blocks {
-		if !wantChainIDs[b.Chain.ID] {
-			t.Fatalf("unexpected chain %s after restart", b.Chain.ID)
-		}
-		if !audit.VerifyChain(b.Chain) {
-			t.Fatalf("chain %s failed VerifyChain after restart", b.Chain.ID)
-		}
+		require.True(t, wantChainIDs[b.Chain.ID], "unexpected chain %s after restart", b.Chain.ID)
+		require.True(t, audit.VerifyChain(b.Chain), "chain %s failed VerifyChain after restart", b.Chain.ID)
 	}
 }

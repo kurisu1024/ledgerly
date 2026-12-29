@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	domainrules "github.com/kurisu1024/ledgerly/internal/rules"
 	"github.com/kurisu1024/ledgerly/internal/storage/postgres"
+	"github.com/stretchr/testify/require"
 )
 
 func newTestRule(tenantID uuid.UUID) domainrules.Rule {
@@ -31,28 +32,20 @@ func TestRules_MutateCommitRoundTrip(t *testing.T) {
 	committed, err := store.MutateRules(ctx, tenantID, func(current []domainrules.Rule) ([]domainrules.Rule, error) {
 		return append(current, rule), nil
 	})
-	if err != nil {
-		t.Fatalf("MutateRules: %v", err)
-	}
-	if len(committed) != 1 || committed[0].ID != rule.ID {
-		t.Fatalf("expected MutateRules to return the committed rule set, got %+v", committed)
-	}
+	require.NoError(t, err, "MutateRules: %v", err)
+	require.Len(t, committed, 1, "expected MutateRules to return the committed rule set, got %+v", committed)
+	require.Equal(t, rule.ID, committed[0].ID,
+		"expected MutateRules to return the committed rule set, got %+v", committed)
 
 	got, err := store.ListRules(ctx, tenantID)
-	if err != nil {
-		t.Fatalf("ListRules: %v", err)
-	}
-	if len(got) != 1 || got[0].ID != rule.ID {
-		t.Fatalf("expected ListRules to reflect the committed mutation, got %+v", got)
-	}
+	require.NoError(t, err, "ListRules: %v", err)
+	require.Len(t, got, 1, "expected ListRules to reflect the committed mutation, got %+v", got)
+	require.Equal(t, rule.ID, got[0].ID, "expected ListRules to reflect the committed mutation, got %+v", got)
 
 	fetched, err := store.GetRule(ctx, tenantID, rule.ID)
-	if err != nil {
-		t.Fatalf("GetRule: %v", err)
-	}
-	if fetched.ID != rule.ID || fetched.EventType != rule.EventType {
-		t.Fatalf("GetRule returned unexpected rule: %+v", fetched)
-	}
+	require.NoError(t, err, "GetRule: %v", err)
+	require.Equal(t, rule.ID, fetched.ID, "GetRule returned unexpected rule: %+v", fetched)
+	require.Equal(t, rule.EventType, fetched.EventType, "GetRule returned unexpected rule: %+v", fetched)
 }
 
 func TestRules_MutateAbortsOnFnError(t *testing.T) {
@@ -62,27 +55,21 @@ func TestRules_MutateAbortsOnFnError(t *testing.T) {
 	tenantID := uuid.New()
 
 	original := newTestRule(tenantID)
-	if _, err := store.MutateRules(ctx, tenantID, func(current []domainrules.Rule) ([]domainrules.Rule, error) {
+	_, err := store.MutateRules(ctx, tenantID, func(current []domainrules.Rule) ([]domainrules.Rule, error) {
 		return append(current, original), nil
-	}); err != nil {
-		t.Fatalf("seeding MutateRules: %v", err)
-	}
+	})
+	require.NoError(t, err, "seeding MutateRules: %v", err)
 
 	wantErr := fmt.Errorf("simulated audit enqueue failure")
-	_, err := store.MutateRules(ctx, tenantID, func(current []domainrules.Rule) ([]domainrules.Rule, error) {
+	_, err = store.MutateRules(ctx, tenantID, func(current []domainrules.Rule) ([]domainrules.Rule, error) {
 		return []domainrules.Rule{newTestRule(tenantID)}, wantErr
 	})
-	if err == nil {
-		t.Fatalf("expected MutateRules to propagate fn's error")
-	}
+	require.Error(t, err, "expected MutateRules to propagate fn's error")
 
 	got, err := store.ListRules(ctx, tenantID)
-	if err != nil {
-		t.Fatalf("ListRules: %v", err)
-	}
-	if len(got) != 1 || got[0].ID != original.ID {
-		t.Fatalf("expected store unchanged after aborted mutation, got %+v", got)
-	}
+	require.NoError(t, err, "ListRules: %v", err)
+	require.Len(t, got, 1, "expected store unchanged after aborted mutation, got %+v", got)
+	require.Equal(t, original.ID, got[0].ID, "expected store unchanged after aborted mutation, got %+v", got)
 }
 
 func TestRules_CrossTenantNotFound(t *testing.T) {
@@ -94,23 +81,17 @@ func TestRules_CrossTenantNotFound(t *testing.T) {
 	tenantB := uuid.New()
 	ruleA := newTestRule(tenantA)
 
-	if _, err := store.MutateRules(ctx, tenantA, func(current []domainrules.Rule) ([]domainrules.Rule, error) {
+	_, err := store.MutateRules(ctx, tenantA, func(current []domainrules.Rule) ([]domainrules.Rule, error) {
 		return append(current, ruleA), nil
-	}); err != nil {
-		t.Fatalf("MutateRules tenant A: %v", err)
-	}
+	})
+	require.NoError(t, err, "MutateRules tenant A: %v", err)
 
-	if _, err := store.GetRule(ctx, tenantB, ruleA.ID); err == nil {
-		t.Fatalf("expected GetRule to report not-found for tenant B fetching tenant A's rule")
-	}
+	_, err = store.GetRule(ctx, tenantB, ruleA.ID)
+	require.Error(t, err, "expected GetRule to report not-found for tenant B fetching tenant A's rule")
 
 	gotB, err := store.ListRules(ctx, tenantB)
-	if err != nil {
-		t.Fatalf("ListRules tenant B: %v", err)
-	}
-	if len(gotB) != 0 {
-		t.Fatalf("expected tenant B to see no rules, got %+v", gotB)
-	}
+	require.NoError(t, err, "ListRules tenant B: %v", err)
+	require.Empty(t, gotB, "expected tenant B to see no rules, got %+v", gotB)
 }
 
 // TestRules_ConcurrentFreshTenantCreatesSerialize pins the per-tenant
@@ -141,16 +122,11 @@ func TestRules_ConcurrentFreshTenantCreatesSerialize(t *testing.T) {
 	close(errs)
 
 	for err := range errs {
-		if err != nil {
-			t.Fatalf("MutateRules: %v", err)
-		}
+		require.NoError(t, err, "MutateRules: %v", err)
 	}
 
 	got, err := store.ListRules(ctx, tenantID)
-	if err != nil {
-		t.Fatalf("ListRules: %v", err)
-	}
-	if len(got) != n {
-		t.Fatalf("expected %d rules after %d concurrent fresh-tenant creates, got %d (lost update — advisory lock missing?)", n, n, len(got))
-	}
+	require.NoError(t, err, "ListRules: %v", err)
+	require.Len(t, got, n,
+		"expected %d rules after %d concurrent fresh-tenant creates, got %d (lost update — advisory lock missing?)", n, n, len(got))
 }
