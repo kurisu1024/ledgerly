@@ -13,6 +13,8 @@ import (
 
 	"github.com/kurisu1024/ledgerly/api/events"
 	"github.com/kurisu1024/ledgerly/internal/cli"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func execExport(t *testing.T, deps cli.Deps, args ...string) (stdout string, err error) {
@@ -43,16 +45,10 @@ func TestExportBlockIDQueryParam(t *testing.T) {
 	blockID := "22222222-2222-2222-2222-222222222222"
 	_, err := execExport(t, cli.Deps{HTTPClient: srv.Client()},
 		"--server-url", srv.URL, "--token", "test-token", "--block-id", blockID)
-	if err != nil {
-		t.Fatalf("export returned error: %v", err)
-	}
+	require.NoError(t, err, "export returned error: %v", err)
 
-	if gotPath != "/v1/export" {
-		t.Errorf("path = %q, want /v1/export", gotPath)
-	}
-	if gotQuery != blockID {
-		t.Errorf("blockID query param = %q, want %q", gotQuery, blockID)
-	}
+	assert.Equal(t, "/v1/export", gotPath, "path = %q, want /v1/export", gotPath)
+	assert.Equal(t, blockID, gotQuery, "blockID query param = %q, want %q", gotQuery, blockID)
 }
 
 func TestExportJSONRoundTripsBase64Hashes(t *testing.T) {
@@ -67,23 +63,14 @@ func TestExportJSONRoundTripsBase64Hashes(t *testing.T) {
 
 	stdout, err := execExport(t, cli.Deps{HTTPClient: srv.Client()},
 		"--server-url", srv.URL, "--token", "test-token", "-o", "json")
-	if err != nil {
-		t.Fatalf("export returned error: %v", err)
-	}
+	require.NoError(t, err, "export returned error: %v", err)
 
 	var got []events.Event
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("failed to unmarshal -o json output: %v\noutput: %s", err, stdout)
-	}
-	if len(got) != 1 {
-		t.Fatalf("expected 1 event, got %d", len(got))
-	}
-	if !bytes.Equal(got[0].PrevHash, ev.PrevHash) {
-		t.Errorf("PrevHash = %x, want %x", got[0].PrevHash, ev.PrevHash)
-	}
-	if !bytes.Equal(got[0].EventHash, ev.EventHash) {
-		t.Errorf("EventHash = %x, want %x", got[0].EventHash, ev.EventHash)
-	}
+	err = json.Unmarshal([]byte(stdout), &got)
+	require.NoError(t, err, "failed to unmarshal -o json output: %v\noutput: %s", err, stdout)
+	require.Len(t, got, 1, "expected 1 event, got %d", len(got))
+	assert.Equal(t, ev.PrevHash, got[0].PrevHash, "PrevHash = %x, want %x", got[0].PrevHash, ev.PrevHash)
+	assert.Equal(t, ev.EventHash, got[0].EventHash, "EventHash = %x, want %x", got[0].EventHash, ev.EventHash)
 }
 
 func TestExportTableOutputHasRowPerEvent(t *testing.T) {
@@ -94,15 +81,12 @@ func TestExportTableOutputHasRowPerEvent(t *testing.T) {
 
 	stdout, err := execExport(t, cli.Deps{HTTPClient: srv.Client()},
 		"--server-url", srv.URL, "--token", "test-token", "-o", "table")
-	if err != nil {
-		t.Fatalf("export returned error: %v", err)
-	}
+	require.NoError(t, err, "export returned error: %v", err)
 
 	lines := strings.Split(strings.TrimRight(stdout, "\n"), "\n")
 	// Expect at least a header row plus one row per event.
-	if len(lines) < 3 {
-		t.Fatalf("expected a header row + 2 event rows, got %d lines: %q", len(lines), stdout)
-	}
+	require.GreaterOrEqual(t, len(lines), 3,
+		"expected a header row + 2 event rows, got %d lines: %q", len(lines), stdout)
 }
 
 func TestExportWritesToOutFile(t *testing.T) {
@@ -114,22 +98,13 @@ func TestExportWritesToOutFile(t *testing.T) {
 	outPath := filepath.Join(t.TempDir(), "export.json")
 	stdout, err := execExport(t, cli.Deps{HTTPClient: srv.Client()},
 		"--server-url", srv.URL, "--token", "test-token", "-o", "json", "--out", outPath)
-	if err != nil {
-		t.Fatalf("export returned error: %v", err)
-	}
-	if stdout != "" {
-		t.Errorf("expected no stdout when --out is set, got %q", stdout)
-	}
+	require.NoError(t, err, "export returned error: %v", err)
+	assert.Empty(t, stdout, "expected no stdout when --out is set, got %q", stdout)
 
 	data, err := os.ReadFile(outPath)
-	if err != nil {
-		t.Fatalf("expected --out file to be written: %v", err)
-	}
+	require.NoError(t, err, "expected --out file to be written: %v", err)
 	var got []events.Event
-	if err := json.Unmarshal(data, &got); err != nil {
-		t.Fatalf("failed to unmarshal --out file contents: %v", err)
-	}
-	if len(got) != 1 {
-		t.Fatalf("expected 1 event in --out file, got %d", len(got))
-	}
+	err = json.Unmarshal(data, &got)
+	require.NoError(t, err, "failed to unmarshal --out file contents: %v", err)
+	require.Len(t, got, 1, "expected 1 event in --out file, got %d", len(got))
 }

@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kurisu1024/ledgerly/internal/cli"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func execToken(t *testing.T, deps cli.Deps, args ...string) (stdout, stderr string, err error) {
@@ -34,69 +36,45 @@ func TestTokenCommand(t *testing.T) {
 	tenantID := uuid.New().String()
 
 	stdout, _, err := execToken(t, cli.Deps{Now: fixedNow(now)}, "--tenant-id", tenantID, "--ttl", "2h")
-	if err != nil {
-		t.Fatalf("token command returned error: %v", err)
-	}
+	require.NoError(t, err, "token command returned error: %v", err)
 
-	if !strings.HasSuffix(stdout, "\n") {
-		t.Fatalf("expected trailing newline on stdout, got %q", stdout)
-	}
+	require.True(t, strings.HasSuffix(stdout, "\n"), "expected trailing newline on stdout, got %q", stdout)
 	token := strings.TrimSuffix(stdout, "\n")
-	if strings.Contains(token, "\n") {
-		t.Fatalf("expected exactly one line of output (bare token), got %q", stdout)
-	}
+	require.NotContains(t, token, "\n", "expected exactly one line of output (bare token), got %q", stdout)
 
 	parts := strings.Split(token, ".")
-	if len(parts) != 3 {
-		t.Fatalf("expected a 3-part JWT, got %d parts: %q", len(parts), token)
-	}
+	require.Len(t, parts, 3, "expected a 3-part JWT, got %d parts: %q", len(parts), token)
 
 	headerJSON, err := base64.RawURLEncoding.DecodeString(parts[0])
-	if err != nil {
-		t.Fatalf("failed to base64-decode header: %v", err)
-	}
+	require.NoError(t, err, "failed to base64-decode header: %v", err)
 	var header struct {
 		Alg string `json:"alg"`
 		Typ string `json:"typ"`
 	}
-	if err := json.Unmarshal(headerJSON, &header); err != nil {
-		t.Fatalf("failed to unmarshal header: %v", err)
-	}
-	if header.Alg != "RS256" {
-		t.Errorf("header.alg = %q, want RS256", header.Alg)
-	}
+	err = json.Unmarshal(headerJSON, &header)
+	require.NoError(t, err, "failed to unmarshal header: %v", err)
+	assert.Equal(t, "RS256", header.Alg, "header.alg = %q, want RS256", header.Alg)
 
 	payloadJSON, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		t.Fatalf("failed to base64-decode payload: %v", err)
-	}
+	require.NoError(t, err, "failed to base64-decode payload: %v", err)
 	var claims struct {
 		TenantID string `json:"tenant_id"`
 		Iat      int64  `json:"iat"`
 		Exp      int64  `json:"exp"`
 	}
-	if err := json.Unmarshal(payloadJSON, &claims); err != nil {
-		t.Fatalf("failed to unmarshal claims: %v", err)
-	}
+	err = json.Unmarshal(payloadJSON, &claims)
+	require.NoError(t, err, "failed to unmarshal claims: %v", err)
 
-	if claims.TenantID != tenantID {
-		t.Errorf("claims.tenant_id = %q, want %q", claims.TenantID, tenantID)
-	}
-	if claims.Iat != now.Unix() {
-		t.Errorf("claims.iat = %d, want %d (injected Now)", claims.Iat, now.Unix())
-	}
-	if got, want := claims.Exp-claims.Iat, int64(2*time.Hour/time.Second); got != want {
-		t.Errorf("claims.exp - claims.iat = %d, want %d (--ttl 2h)", got, want)
-	}
+	assert.Equal(t, tenantID, claims.TenantID, "claims.tenant_id = %q, want %q", claims.TenantID, tenantID)
+	assert.Equal(t, now.Unix(), claims.Iat, "claims.iat = %d, want %d (injected Now)", claims.Iat, now.Unix())
+	got, want := claims.Exp-claims.Iat, int64(2*time.Hour/time.Second)
+	assert.Equal(t, want, got, "claims.exp - claims.iat = %d, want %d (--ttl 2h)", got, want)
 }
 
 func TestTokenCommandRejectsExcessiveTTL(t *testing.T) {
 	_, stderr, err := execToken(t, cli.Deps{Now: fixedNow(time.Now())}, "--ttl", "25h")
-	if err == nil {
-		t.Fatalf("expected --ttl 25h to be rejected")
-	}
-	if !strings.Contains(strings.ToLower(err.Error()+stderr), "ttl") &&
-		!strings.Contains(strings.ToLower(err.Error()+stderr), "24h") {
-		t.Errorf("expected error to mention the ttl/24h limit, got err=%q stderr=%q", err, stderr)
-	}
+	require.Error(t, err, "expected --ttl 25h to be rejected")
+	assert.False(t, !strings.Contains(strings.ToLower(err.Error()+stderr), "ttl") &&
+		!strings.Contains(strings.ToLower(err.Error()+stderr), "24h"),
+		"expected error to mention the ttl/24h limit, got err=%q stderr=%q", err, stderr)
 }
