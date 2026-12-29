@@ -1,8 +1,10 @@
-package ledgerly
+package ledgerly_test
 
 import (
 	"sync"
 	"testing"
+
+	ledgerly "github.com/kurisu1024/ledgerly/sdk/go"
 )
 
 const testBlockSize = 8
@@ -10,12 +12,12 @@ const testBlockSize = 8
 func TestSequencer_FreshDir_StartsAtOne(t *testing.T) {
 	dir := t.TempDir()
 
-	s, err := openSequencer(dir, testBlockSize)
+	s, err := ledgerly.OpenSequencer(dir, testBlockSize)
 	if err != nil {
 		t.Fatalf("openSequencer on fresh dir: %v", err)
 	}
 
-	got, err := s.next()
+	got, err := s.Next()
 	if err != nil {
 		t.Fatalf("next(): %v", err)
 	}
@@ -26,14 +28,14 @@ func TestSequencer_FreshDir_StartsAtOne(t *testing.T) {
 
 func TestSequencer_SequentialAlloc_Increments(t *testing.T) {
 	dir := t.TempDir()
-	s, err := openSequencer(dir, testBlockSize)
+	s, err := ledgerly.OpenSequencer(dir, testBlockSize)
 	if err != nil {
 		t.Fatalf("openSequencer: %v", err)
 	}
 
 	var prev uint64
 	for i := 0; i < 5; i++ {
-		got, err := s.next()
+		got, err := s.Next()
 		if err != nil {
 			t.Fatalf("next() call %d: %v", i, err)
 		}
@@ -46,27 +48,27 @@ func TestSequencer_SequentialAlloc_Increments(t *testing.T) {
 
 func TestSequencer_CleanClose_ExactResume(t *testing.T) {
 	dir := t.TempDir()
-	s, err := openSequencer(dir, testBlockSize)
+	s, err := ledgerly.OpenSequencer(dir, testBlockSize)
 	if err != nil {
 		t.Fatalf("openSequencer: %v", err)
 	}
 
 	var last uint64
 	for i := 0; i < 3; i++ {
-		last, err = s.next()
+		last, err = s.Next()
 		if err != nil {
 			t.Fatalf("next(): %v", err)
 		}
 	}
-	if err := s.close(); err != nil {
+	if err := s.Close(); err != nil {
 		t.Fatalf("close(): %v", err)
 	}
 
-	reopened, err := openSequencer(dir, testBlockSize)
+	reopened, err := ledgerly.OpenSequencer(dir, testBlockSize)
 	if err != nil {
 		t.Fatalf("re-openSequencer: %v", err)
 	}
-	got, err := reopened.next()
+	got, err := reopened.Next()
 	if err != nil {
 		t.Fatalf("next() after clean close/reopen: %v", err)
 	}
@@ -77,14 +79,14 @@ func TestSequencer_CleanClose_ExactResume(t *testing.T) {
 
 func TestSequencer_CrashResume_GapBoundedByBlockSize(t *testing.T) {
 	dir := t.TempDir()
-	s, err := openSequencer(dir, testBlockSize)
+	s, err := ledgerly.OpenSequencer(dir, testBlockSize)
 	if err != nil {
 		t.Fatalf("openSequencer: %v", err)
 	}
 
 	var last uint64
 	for i := 0; i < 3; i++ {
-		last, err = s.next()
+		last, err = s.Next()
 		if err != nil {
 			t.Fatalf("next(): %v", err)
 		}
@@ -92,11 +94,11 @@ func TestSequencer_CrashResume_GapBoundedByBlockSize(t *testing.T) {
 	// Simulate a crash: no close() call, counter dropped without a
 	// checkpoint of the exact last-issued value.
 
-	reopened, err := openSequencer(dir, testBlockSize)
+	reopened, err := ledgerly.OpenSequencer(dir, testBlockSize)
 	if err != nil {
 		t.Fatalf("re-openSequencer after simulated crash: %v", err)
 	}
-	got, err := reopened.next()
+	got, err := reopened.Next()
 	if err != nil {
 		t.Fatalf("next() after crash resume: %v", err)
 	}
@@ -112,7 +114,7 @@ func TestSequencer_CrashResume_GapBoundedByBlockSize(t *testing.T) {
 
 func TestSequencer_ConcurrentAlloc_NoDuplicates(t *testing.T) {
 	dir := t.TempDir()
-	s, err := openSequencer(dir, testBlockSize)
+	s, err := ledgerly.OpenSequencer(dir, testBlockSize)
 	if err != nil {
 		t.Fatalf("openSequencer: %v", err)
 	}
@@ -128,7 +130,7 @@ func TestSequencer_ConcurrentAlloc_NoDuplicates(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for range perGoroutine {
-				got, err := s.next()
+				got, err := s.Next()
 				if err != nil {
 					t.Errorf("next(): %v", err)
 					return

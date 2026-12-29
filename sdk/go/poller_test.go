@@ -1,4 +1,4 @@
-package ledgerly
+package ledgerly_test
 
 import (
 	"context"
@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	ledgerly "github.com/kurisu1024/ledgerly/sdk/go"
 )
 
 // rulesServer serves GET /v1/rules with ETag support and lets a test swap
@@ -42,8 +44,8 @@ const schemaV2RulesEnvelope = `{"schema-version":2,"rules":[]}`
 func TestPoller_FirstFetchTimeout_ShorterThanSteadyState(t *testing.T) {
 	// The synchronous first fetch runs inside NewHandler, so its budget
 	// must be tighter than the steady-state poll timeout.
-	if firstFetchTimeout >= fetchTimeout {
-		t.Fatalf("expected the constructor's first-fetch timeout (%s) to be shorter than the steady-state fetch timeout (%s)", firstFetchTimeout, fetchTimeout)
+	if ledgerly.FirstFetchTimeout >= ledgerly.FetchTimeout {
+		t.Fatalf("expected the constructor's first-fetch timeout (%s) to be shorter than the steady-state fetch timeout (%s)", ledgerly.FirstFetchTimeout, ledgerly.FetchTimeout)
 	}
 }
 
@@ -57,15 +59,15 @@ func TestPoller_SyncFirstFetch_BoundedByFirstFetchTimeout(t *testing.T) {
 	defer hung.Close()
 	defer close(release)
 
-	p := newPoller(newAPIClient("", hung.URL+"/v1/rules", "", nil), time.Hour, false, func(RuleList, regimeEvent) {})
-	p.firstFetchTimeout = 50 * time.Millisecond
+	p := ledgerly.NewPoller(ledgerly.NewAPIClient("", hung.URL+"/v1/rules", "", nil), time.Hour, false, func(ledgerly.RuleList, ledgerly.RegimeEvent) {})
+	p.SetFirstFetchTimeout(50 * time.Millisecond)
 
 	start := time.Now()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	p.start(ctx)
+	p.Start(ctx)
 	elapsed := time.Since(start)
-	p.stop()
+	p.Stop()
 
 	if elapsed >= time.Second {
 		t.Fatalf("expected start's synchronous first fetch to give up after its own short timeout, took %s", elapsed)
@@ -76,11 +78,11 @@ func TestNewHandler_SyncFirstFetch_RulesActiveOnReturn(t *testing.T) {
 	server := newRulesServer([]byte(validRulesEnvelope), `"etag-1"`)
 	defer server.Close()
 
-	h := newTestHandler(t, newSpyHandler(true), WithRulesURL(server.URL+"/v1/rules"))
+	h := newTestHandler(t, newSpyHandler(true), ledgerly.WithRulesURL(server.URL+"/v1/rules"))
 
 	// Sync is the default: the server's rules must already be active the
 	// moment NewHandler returns, no polling wait.
-	active := h.shared.activeRules.Load()
+	active := h.ActiveRules()
 	if active == nil || len(*active) == 0 || (*active)[0].ID != "r1" {
 		t.Fatal("expected the default synchronous first fetch to have the server's rules active when NewHandler returns")
 	}
@@ -97,20 +99,20 @@ func TestNewHandler_AsyncFirstFetch_ReturnsImmediatelyThenActivates(t *testing.T
 	defer slow.Close()
 
 	h := newTestHandler(t, newSpyHandler(true),
-		WithRulesURL(slow.URL+"/v1/rules"),
-		WithAsyncFirstFetch(),
+		ledgerly.WithRulesURL(slow.URL+"/v1/rules"),
+		ledgerly.WithAsyncFirstFetch(),
 	)
 
 	// Construction must not have waited on the (still-blocked) fetch: the
 	// compiled-in fallback is still active.
-	active := h.shared.activeRules.Load()
+	active := h.ActiveRules()
 	if active == nil || len(*active) != 1 || (*active)[0].EventType != "project.delete" {
 		t.Fatal("expected WithAsyncFirstFetch to return with the fallback rules still active, not block on the first fetch")
 	}
 
 	close(release)
 	if !waitFor(t, time.Second, func() bool {
-		active := h.shared.activeRules.Load()
+		active := h.ActiveRules()
 		return active != nil && len(*active) > 0 && (*active)[0].ID == "r1"
 	}) {
 		t.Fatal("expected the async first fetch to eventually activate the server's rules")
@@ -122,7 +124,7 @@ func TestPoller_Startup_EmitsSDKStartedRegimeFallback(t *testing.T) {
 	defer server.Close()
 
 	spy := newSpyHandler(true)
-	_ = newTestHandler(t, spy, WithRulesURL(server.URL+"/v1/rules"))
+	_ = newTestHandler(t, spy, ledgerly.WithRulesURL(server.URL+"/v1/rules"))
 
 	if !waitFor(t, 500*time.Millisecond, func() bool { return spy.recordCount() > 0 }) {
 		t.Fatal("expected NewHandler to emit a chained sdk.started (regime=fallback) event via next on construction")
@@ -134,13 +136,13 @@ func TestPoller_FirstFetch_SwapsRulesAndEmitsActivatedRegime(t *testing.T) {
 	defer server.Close()
 
 	spy := newSpyHandler(true)
-	h := newTestHandler(t, spy, WithRulesURL(server.URL+"/v1/rules"), WithRefreshInterval(20*time.Millisecond))
+	h := newTestHandler(t, spy, ledgerly.WithRulesURL(server.URL+"/v1/rules"), ledgerly.WithRefreshInterval(20*time.Millisecond))
 
 	if !waitFor(t, time.Second, func() bool { return server.requestsN.Load() > 0 }) {
 		t.Fatal("expected the poller to fetch GET /v1/rules at least once")
 	}
 
-	active := h.shared.activeRules.Load()
+	active := h.ActiveRules()
 	if active == nil || len(*active) == 0 || (*active)[0].ID != "r1" {
 		t.Fatal("expected the first successful fetch to swap the active rule set to the server's rules")
 	}
@@ -156,7 +158,7 @@ func TestPoller_ETagSentOnSubsequentFetch(t *testing.T) {
 	server := newRulesServer([]byte(validRulesEnvelope), `"etag-1"`)
 	defer server.Close()
 
-	h := newTestHandler(t, newSpyHandler(true), WithRulesURL(server.URL+"/v1/rules"), WithRefreshInterval(20*time.Millisecond))
+	h := newTestHandler(t, newSpyHandler(true), ledgerly.WithRulesURL(server.URL+"/v1/rules"), ledgerly.WithRefreshInterval(20*time.Millisecond))
 	_ = h
 
 	if !waitFor(t, time.Second, func() bool { return server.requestsN.Load() >= 2 }) {
@@ -168,13 +170,13 @@ func TestPoller_304_NoOp(t *testing.T) {
 	server := newRulesServer([]byte(validRulesEnvelope), `"etag-1"`)
 	defer server.Close()
 
-	h := newTestHandler(t, newSpyHandler(true), WithRulesURL(server.URL+"/v1/rules"), WithRefreshInterval(20*time.Millisecond))
+	h := newTestHandler(t, newSpyHandler(true), ledgerly.WithRulesURL(server.URL+"/v1/rules"), ledgerly.WithRefreshInterval(20*time.Millisecond))
 
-	firstSwap := h.shared.activeRules.Load()
+	firstSwap := h.ActiveRules()
 	if !waitFor(t, time.Second, func() bool { return server.requestsN.Load() >= 3 }) {
 		t.Fatal("expected the poller to keep polling on the refresh interval")
 	}
-	secondSwap := h.shared.activeRules.Load()
+	secondSwap := h.ActiveRules()
 
 	if firstSwap != secondSwap {
 		t.Fatal("expected a 304 Not Modified response to be a no-op: the active rule set pointer should not change")
@@ -185,11 +187,11 @@ func TestPoller_SchemaVersion2_Refused_KeepsCurrentRules(t *testing.T) {
 	server := newRulesServer([]byte(schemaV2RulesEnvelope), `"etag-bad"`)
 	defer server.Close()
 
-	h := newTestHandler(t, newSpyHandler(true), WithRulesURL(server.URL+"/v1/rules"), WithRefreshInterval(20*time.Millisecond))
+	h := newTestHandler(t, newSpyHandler(true), ledgerly.WithRulesURL(server.URL+"/v1/rules"), ledgerly.WithRefreshInterval(20*time.Millisecond))
 
 	waitFor(t, 500*time.Millisecond, func() bool { return server.requestsN.Load() > 0 })
 
-	active := h.shared.activeRules.Load()
+	active := h.ActiveRules()
 	if active == nil || len(*active) != 1 || (*active)[0].EventType != "project.delete" {
 		t.Fatal("expected an envelope with an unrecognized schema-version to be refused, keeping the compiled-in fallback rules active")
 	}
@@ -207,8 +209,8 @@ func TestFetchRules_RefusesOversizedEnvelope(t *testing.T) {
 	}))
 	defer server.Close()
 
-	c := newAPIClient("", server.URL+"/v1/rules", "", nil)
-	if _, _, _, err := c.fetchRules(context.Background(), ""); err == nil {
+	c := ledgerly.NewAPIClient("", server.URL+"/v1/rules", "", nil)
+	if _, _, _, err := c.FetchRules(context.Background(), ""); err == nil {
 		t.Fatal("expected fetchRules to refuse an oversized rules envelope, got nil error")
 	}
 }
