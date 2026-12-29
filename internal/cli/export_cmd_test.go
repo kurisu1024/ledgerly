@@ -1,4 +1,4 @@
-package cli
+package cli_test
 
 import (
 	"bytes"
@@ -12,11 +12,12 @@ import (
 	"testing"
 
 	"github.com/kurisu1024/ledgerly/api/events"
+	"github.com/kurisu1024/ledgerly/internal/cli"
 )
 
-func execExport(t *testing.T, deps Deps, args ...string) (stdout string, err error) {
+func execExport(t *testing.T, deps cli.Deps, args ...string) (stdout string, err error) {
 	t.Helper()
-	root := NewRootCmd(deps)
+	root := cli.NewRootCmd(deps)
 	root.SetArgs(append([]string{"export"}, args...))
 
 	var out bytes.Buffer
@@ -40,7 +41,7 @@ func TestExportBlockIDQueryParam(t *testing.T) {
 	defer srv.Close()
 
 	blockID := "22222222-2222-2222-2222-222222222222"
-	_, err := execExport(t, Deps{HTTPClient: srv.Client()},
+	_, err := execExport(t, cli.Deps{HTTPClient: srv.Client()},
 		"--server-url", srv.URL, "--token", "test-token", "--block-id", blockID)
 	if err != nil {
 		t.Fatalf("export returned error: %v", err)
@@ -64,7 +65,7 @@ func TestExportJSONRoundTripsBase64Hashes(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	stdout, err := execExport(t, Deps{HTTPClient: srv.Client()},
+	stdout, err := execExport(t, cli.Deps{HTTPClient: srv.Client()},
 		"--server-url", srv.URL, "--token", "test-token", "-o", "json")
 	if err != nil {
 		t.Fatalf("export returned error: %v", err)
@@ -91,7 +92,7 @@ func TestExportTableOutputHasRowPerEvent(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	stdout, err := execExport(t, Deps{HTTPClient: srv.Client()},
+	stdout, err := execExport(t, cli.Deps{HTTPClient: srv.Client()},
 		"--server-url", srv.URL, "--token", "test-token", "-o", "table")
 	if err != nil {
 		t.Fatalf("export returned error: %v", err)
@@ -111,7 +112,7 @@ func TestExportWritesToOutFile(t *testing.T) {
 	defer srv.Close()
 
 	outPath := filepath.Join(t.TempDir(), "export.json")
-	stdout, err := execExport(t, Deps{HTTPClient: srv.Client()},
+	stdout, err := execExport(t, cli.Deps{HTTPClient: srv.Client()},
 		"--server-url", srv.URL, "--token", "test-token", "-o", "json", "--out", outPath)
 	if err != nil {
 		t.Fatalf("export returned error: %v", err)
