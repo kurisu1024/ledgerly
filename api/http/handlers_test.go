@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	apihttp "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
@@ -50,9 +51,7 @@ func TestCreateEvent(t *testing.T) {
 	{
 		t.Log("\tWhen creating an event via POST")
 		eventJSON, err := json.Marshal(event)
-		if err != nil {
-			t.Fatalf("\t%s\tFailed to marshal event: %v", fail, err)
-		}
+		require.NoError(t, err, "Failed to marshal event: %v", err)
 
 		req := httptest.NewRequest(http.MethodPost, "/v1/events", bytes.NewReader(eventJSON))
 		req.Header.Set("Authorization", "Bearer "+createJWT(tenantID))
@@ -60,27 +59,21 @@ func TestCreateEvent(t *testing.T) {
 
 		server.ServeHTTP(w, req)
 
-		if w.Code != http.StatusAccepted {
-			t.Fatalf("\t%s\tExpected status %d, got %d: %s", fail, http.StatusAccepted, w.Code, w.Body.String())
-		}
+		require.Equal(t, http.StatusAccepted, w.Code,
+			"Expected status %d, got %d: %s", http.StatusAccepted, w.Code, w.Body.String())
 		t.Logf("\t%s\tSuccessfully queued event with status %d\n", pass, w.Code)
 
-		if err := json.NewDecoder(w.Body).Decode(&createdEvent); err != nil {
-			t.Fatalf("\t%s\tFailed to decode response: %v", fail, err)
-		}
+		err = json.NewDecoder(w.Body).Decode(&createdEvent)
+		require.NoError(t, err, "Failed to decode response: %v", err)
 	}
 
 	{
 		t.Log("\tThen the created event should have an ID and tenant ID")
-		if createdEvent.ID == "" {
-			t.Fatalf("\t%s\tEvent ID is empty", fail)
-		}
-		if createdEvent.TenantID != tenantID.String() {
-			t.Fatalf("\t%s\tTenant ID mismatch: got %s, want %s", fail, createdEvent.TenantID, tenantID.String())
-		}
-		if createdEvent.Action != event.Action {
-			t.Fatalf("\t%s\tAction mismatch: got %s, want %s", fail, createdEvent.Action, event.Action)
-		}
+		require.NotEmpty(t, createdEvent.ID, "Event ID is empty")
+		require.Equal(t, tenantID.String(), createdEvent.TenantID,
+			"Tenant ID mismatch: got %s, want %s", createdEvent.TenantID, tenantID.String())
+		require.Equal(t, event.Action, createdEvent.Action,
+			"Action mismatch: got %s, want %s", createdEvent.Action, event.Action)
 		t.Logf("\t%s\tCreated event has correct fields\n", pass)
 	}
 }
@@ -120,14 +113,11 @@ func TestExportEvents(t *testing.T) {
 		w := httptest.NewRecorder()
 		server.ServeHTTP(w, req)
 
-		if w.Code != http.StatusAccepted {
-			t.Fatalf("\t%s\tFailed to create event: status %d", fail, w.Code)
-		}
+		require.Equal(t, http.StatusAccepted, w.Code, "Failed to create event: status %d", w.Code)
 		t.Logf("\t%s\tSuccessfully created event\n", pass)
 
-		if err := server.Flush(ctx); err != nil {
-			t.Fatalf("\t%s\tFailed to flush worker: %v", fail, err)
-		}
+		err := server.Flush(ctx)
+		require.NoError(t, err, "Failed to flush worker: %v", err)
 	}
 
 	var events []Event
@@ -139,24 +129,18 @@ func TestExportEvents(t *testing.T) {
 
 		server.ServeHTTP(w, req)
 
-		if w.Code != http.StatusOK {
-			t.Fatalf("\t%s\tExpected status %d, got %d: %s", fail, http.StatusOK, w.Code, w.Body.String())
-		}
+		require.Equal(t, http.StatusOK, w.Code, "Expected status %d, got %d: %s", http.StatusOK, w.Code, w.Body.String())
 		t.Logf("\t%s\tSuccessfully exported events with status %d\n", pass, w.Code)
 
-		if err := json.NewDecoder(w.Body).Decode(&events); err != nil {
-			t.Fatalf("\t%s\tFailed to decode response: %v", fail, err)
-		}
+		err := json.NewDecoder(w.Body).Decode(&events)
+		require.NoError(t, err, "Failed to decode response: %v", err)
 	}
 
 	{
 		t.Log("\tThen the response should contain the created event")
-		if len(events) == 0 {
-			t.Fatalf("\t%s\tExpected at least 1 event, got 0", fail)
-		}
-		if events[0].Action != event.Action {
-			t.Fatalf("\t%s\tAction mismatch: got %s, want %s", fail, events[0].Action, event.Action)
-		}
+		require.NotEmpty(t, events, "Expected at least 1 event, got 0")
+		require.Equal(t, event.Action, events[0].Action,
+			"Action mismatch: got %s, want %s", events[0].Action, event.Action)
 		t.Logf("\t%s\tExported events contain correct data\n", pass)
 	}
 }
@@ -182,9 +166,7 @@ func TestMissingAuthHeader(t *testing.T) {
 
 		server.ServeHTTP(w, req)
 
-		if w.Code != http.StatusUnauthorized {
-			t.Fatalf("\t%s\tExpected status %d, got %d", fail, http.StatusUnauthorized, w.Code)
-		}
+		require.Equal(t, http.StatusUnauthorized, w.Code, "Expected status %d, got %d", http.StatusUnauthorized, w.Code)
 		t.Logf("\t%s\tCorrectly rejected missing auth header with status %d\n", pass, w.Code)
 	}
 }
@@ -219,9 +201,7 @@ func TestInvalidTenantID(t *testing.T) {
 
 		server.ServeHTTP(w, req)
 
-		if w.Code != http.StatusUnauthorized {
-			t.Fatalf("\t%s\tExpected status %d, got %d", fail, http.StatusUnauthorized, w.Code)
-		}
+		require.Equal(t, http.StatusUnauthorized, w.Code, "Expected status %d, got %d", http.StatusUnauthorized, w.Code)
 		t.Logf("\t%s\tCorrectly rejected invalid tenant ID with status %d\n", pass, w.Code)
 	}
 }

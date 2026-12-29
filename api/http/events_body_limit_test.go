@@ -13,6 +13,8 @@ import (
 	"github.com/google/uuid"
 	apihttp "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
@@ -71,12 +73,9 @@ func TestCreateEvent_OversizedBody_413(t *testing.T) {
 	t.Log("\tGiven an event body larger than the 1 MiB transport cap")
 	oversized := bloatedEvent(eventBodyCapBytes + 1)
 	oversizedJSON, err := json.Marshal(oversized)
-	if err != nil {
-		t.Fatalf("\t%s\tFailed to marshal oversized event: %v", fail, err)
-	}
-	if len(oversizedJSON) <= eventBodyCapBytes {
-		t.Fatalf("\t%s\tTest fixture is not actually oversized: %d bytes", fail, len(oversizedJSON))
-	}
+	require.NoError(t, err, "Failed to marshal oversized event: %v", err)
+	require.Greater(t, len(oversizedJSON), eventBodyCapBytes,
+		"Test fixture is not actually oversized: %d bytes", len(oversizedJSON))
 
 	t.Log("\tWhen POSTing it to /v1/events")
 	req := httptest.NewRequest(http.MethodPost, "/v1/events", bytes.NewReader(oversizedJSON))
@@ -85,34 +84,30 @@ func TestCreateEvent_OversizedBody_413(t *testing.T) {
 	server.ServeHTTP(w, req)
 
 	t.Log("\tThen the response must be 413 Request Entity Too Large")
-	if w.Code != http.StatusRequestEntityTooLarge {
-		t.Errorf("\t%s\tExpected status %d, got %d: %s", fail, http.StatusRequestEntityTooLarge, w.Code, w.Body.String())
-	} else {
+	if assert.Equal(t, http.StatusRequestEntityTooLarge, w.Code,
+		"Expected status %d, got %d: %s", http.StatusRequestEntityTooLarge, w.Code, w.Body.String()) {
 		t.Logf("\t%s\tOversized body correctly rejected with 413\n", pass)
 	}
 
 	t.Log("\tAnd no event may ever appear in the tenant's export, however long we wait")
-	if err := server.Flush(ctx); err != nil {
-		t.Fatalf("\t%s\tFlush: %v", fail, err)
-	}
+	err = server.Flush(ctx)
+	require.NoError(t, err, "Flush: %v", err)
 
 	exportReq := httptest.NewRequest(http.MethodGet, "/v1/export", nil)
 	exportReq.Header.Set("Authorization", "Bearer "+createJWT(tenantID))
 	exportW := httptest.NewRecorder()
 	server.ServeHTTP(exportW, exportReq)
 
-	if exportW.Code != http.StatusOK {
-		t.Fatalf("\t%s\tExport request failed: status %d: %s", fail, exportW.Code, exportW.Body.String())
-	}
+	require.Equal(t, http.StatusOK, exportW.Code,
+		"Export request failed: status %d: %s", exportW.Code, exportW.Body.String())
 
 	var exported []Event
-	if err := json.NewDecoder(exportW.Body).Decode(&exported); err != nil && exportW.Body.Len() > 0 {
-		t.Fatalf("\t%s\tFailed to decode export response: %v", fail, err)
+	err = json.NewDecoder(exportW.Body).Decode(&exported)
+	if exportW.Body.Len() > 0 {
+		require.NoError(t, err, "Failed to decode export response: %v", err)
 	}
 
-	if len(exported) != 0 {
-		t.Errorf("\t%s\tExpected 0 events after a rejected oversized body, got %d", fail, len(exported))
-	} else {
+	if assert.Empty(t, exported, "Expected 0 events after a rejected oversized body, got %d", len(exported)) {
 		t.Logf("\t%s\tNo event was enqueued for the rejected body\n", pass)
 	}
 }
@@ -136,12 +131,9 @@ func TestCreateEvent_NormalBody_202(t *testing.T) {
 	t.Log("\tGiven a normal, well-under-the-cap event body")
 	normal := bloatedEvent(0)
 	normalJSON, err := json.Marshal(normal)
-	if err != nil {
-		t.Fatalf("\t%s\tFailed to marshal event: %v", fail, err)
-	}
-	if len(normalJSON) >= eventBodyCapBytes {
-		t.Fatalf("\t%s\tTest fixture is unexpectedly large: %d bytes", fail, len(normalJSON))
-	}
+	require.NoError(t, err, "Failed to marshal event: %v", err)
+	require.Less(t, len(normalJSON), eventBodyCapBytes,
+		"Test fixture is unexpectedly large: %d bytes", len(normalJSON))
 
 	t.Log("\tWhen POSTing it to /v1/events")
 	req := httptest.NewRequest(http.MethodPost, "/v1/events", bytes.NewReader(normalJSON))
@@ -150,8 +142,7 @@ func TestCreateEvent_NormalBody_202(t *testing.T) {
 	server.ServeHTTP(w, req)
 
 	t.Log("\tThen it must still be accepted")
-	if w.Code != http.StatusAccepted {
-		t.Fatalf("\t%s\tExpected status %d, got %d: %s", fail, http.StatusAccepted, w.Code, w.Body.String())
-	}
+	require.Equal(t, http.StatusAccepted, w.Code,
+		"Expected status %d, got %d: %s", http.StatusAccepted, w.Code, w.Body.String())
 	t.Logf("\t%s\tNormal-size event still accepted with 202\n", pass)
 }

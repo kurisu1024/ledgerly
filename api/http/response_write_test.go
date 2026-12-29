@@ -14,6 +14,8 @@ import (
 	"github.com/google/uuid"
 	apihttp "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )
@@ -45,22 +47,16 @@ func TestResponseWriteFailureIsLogged(t *testing.T) {
 	server.ServeHTTP(&failingWriter{header: http.Header{}}, req)
 
 	entries := logs.FilterMessageSnippet("response body").All()
-	if len(entries) != 1 {
-		t.Fatalf("expected 1 log entry for the failed response write, got %d", len(entries))
-	}
+	require.Len(t, entries, 1, "expected 1 log entry for the failed response write, got %d", len(entries))
 	fields := entries[0].ContextMap()
-	if got := fields["path"]; got != "/v1/export" {
-		t.Errorf("path field = %v, want /v1/export", got)
-	}
-	if got, want := slices.Sorted(maps.Keys(fields)), []string{"error", "path"}; !slices.Equal(got, want) {
-		t.Errorf("log fields = %v, want exactly %v", got, want)
-	}
+	got := fields["path"]
+	assert.Equal(t, "/v1/export", got, "path field = %v, want /v1/export", got)
+	got, want := slices.Sorted(maps.Keys(fields)), []string{"error", "path"}
+	assert.Equal(t, want, got, "log fields = %v, want exactly %v", got, want)
 
 	// Each part of the token is checked, so logging only one part fails too.
 	logged := entries[0].Message + fmt.Sprint(fields)
 	for _, secret := range append(strings.Split(token, "."), req.URL.RawQuery) {
-		if strings.Contains(logged, secret) {
-			t.Errorf("log entry contains %q from the request: %s", secret, logged)
-		}
+		assert.NotContains(t, logged, secret, "log entry contains %q from the request: %s", secret, logged)
 	}
 }
