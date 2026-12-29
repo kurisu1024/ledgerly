@@ -25,10 +25,7 @@ import (
 	"go.uber.org/zap"
 )
 
-var (
-	pass = "\u2705"
-	fail = "\u274C"
-)
+var pass = "\u2705"
 
 type Event struct {
 	ID         string            `json:"id"`
