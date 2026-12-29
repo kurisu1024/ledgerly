@@ -10,6 +10,7 @@ import (
 	"time"
 
 	ledgerly "github.com/kurisu1024/ledgerly/sdk/go"
+	"github.com/stretchr/testify/require"
 )
 
 // rulesServer serves GET /v1/rules with ETag support and lets a test swap
@@ -44,9 +45,8 @@ const schemaV2RulesEnvelope = `{"schema-version":2,"rules":[]}`
 func TestPoller_FirstFetchTimeout_ShorterThanSteadyState(t *testing.T) {
 	// The synchronous first fetch runs inside NewHandler, so its budget
 	// must be tighter than the steady-state poll timeout.
-	if ledgerly.FirstFetchTimeout >= ledgerly.FetchTimeout {
-		t.Fatalf("expected the constructor's first-fetch timeout (%s) to be shorter than the steady-state fetch timeout (%s)", ledgerly.FirstFetchTimeout, ledgerly.FetchTimeout)
-	}
+	require.Less(t, ledgerly.FirstFetchTimeout, ledgerly.FetchTimeout,
+		"expected the constructor's first-fetch timeout (%s) to be shorter than the steady-state fetch timeout (%s)", ledgerly.FirstFetchTimeout, ledgerly.FetchTimeout)
 }
 
 func TestPoller_SyncFirstFetch_BoundedByFirstFetchTimeout(t *testing.T) {
@@ -69,9 +69,8 @@ func TestPoller_SyncFirstFetch_BoundedByFirstFetchTimeout(t *testing.T) {
 	elapsed := time.Since(start)
 	p.Stop()
 
-	if elapsed >= time.Second {
-		t.Fatalf("expected start's synchronous first fetch to give up after its own short timeout, took %s", elapsed)
-	}
+	require.Less(t, elapsed, time.Second,
+		"expected start's synchronous first fetch to give up after its own short timeout, took %s", elapsed)
 }
 
 func TestNewHandler_SyncFirstFetch_RulesActiveOnReturn(t *testing.T) {
@@ -83,9 +82,12 @@ func TestNewHandler_SyncFirstFetch_RulesActiveOnReturn(t *testing.T) {
 	// Sync is the default: the server's rules must already be active the
 	// moment NewHandler returns, no polling wait.
 	active := h.ActiveRules()
-	if active == nil || len(*active) == 0 || (*active)[0].ID != "r1" {
-		t.Fatal("expected the default synchronous first fetch to have the server's rules active when NewHandler returns")
-	}
+	require.NotNil(t, active,
+		"expected the default synchronous first fetch to have the server's rules active when NewHandler returns")
+	require.NotEmpty(t, *active,
+		"expected the default synchronous first fetch to have the server's rules active when NewHandler returns")
+	require.Equal(t, "r1", (*active)[0].ID,
+		"expected the default synchronous first fetch to have the server's rules active when NewHandler returns")
 }
 
 func TestNewHandler_AsyncFirstFetch_ReturnsImmediatelyThenActivates(t *testing.T) {
@@ -106,17 +108,18 @@ func TestNewHandler_AsyncFirstFetch_ReturnsImmediatelyThenActivates(t *testing.T
 	// Construction must not have waited on the (still-blocked) fetch: the
 	// compiled-in fallback is still active.
 	active := h.ActiveRules()
-	if active == nil || len(*active) != 1 || (*active)[0].EventType != "project.delete" {
-		t.Fatal("expected WithAsyncFirstFetch to return with the fallback rules still active, not block on the first fetch")
-	}
+	require.NotNil(t, active,
+		"expected WithAsyncFirstFetch to return with the fallback rules still active, not block on the first fetch")
+	require.Len(t, *active, 1,
+		"expected WithAsyncFirstFetch to return with the fallback rules still active, not block on the first fetch")
+	require.Equal(t, "project.delete", (*active)[0].EventType,
+		"expected WithAsyncFirstFetch to return with the fallback rules still active, not block on the first fetch")
 
 	close(release)
-	if !waitFor(t, time.Second, func() bool {
+	require.True(t, waitFor(t, time.Second, func() bool {
 		active := h.ActiveRules()
 		return active != nil && len(*active) > 0 && (*active)[0].ID == "r1"
-	}) {
-		t.Fatal("expected the async first fetch to eventually activate the server's rules")
-	}
+	}), "expected the async first fetch to eventually activate the server's rules")
 }
 
 func TestPoller_Startup_EmitsSDKStartedRegimeFallback(t *testing.T) {
@@ -126,9 +129,8 @@ func TestPoller_Startup_EmitsSDKStartedRegimeFallback(t *testing.T) {
 	spy := newSpyHandler(true)
 	_ = newTestHandler(t, spy, ledgerly.WithRulesURL(server.URL+"/v1/rules"))
 
-	if !waitFor(t, 500*time.Millisecond, func() bool { return spy.recordCount() > 0 }) {
-		t.Fatal("expected NewHandler to emit a chained sdk.started (regime=fallback) event via next on construction")
-	}
+	require.True(t, waitFor(t, 500*time.Millisecond, func() bool { return spy.recordCount() > 0 }),
+		"expected NewHandler to emit a chained sdk.started (regime=fallback) event via next on construction")
 }
 
 func TestPoller_FirstFetch_SwapsRulesAndEmitsActivatedRegime(t *testing.T) {
@@ -138,20 +140,21 @@ func TestPoller_FirstFetch_SwapsRulesAndEmitsActivatedRegime(t *testing.T) {
 	spy := newSpyHandler(true)
 	h := newTestHandler(t, spy, ledgerly.WithRulesURL(server.URL+"/v1/rules"), ledgerly.WithRefreshInterval(20*time.Millisecond))
 
-	if !waitFor(t, time.Second, func() bool { return server.requestsN.Load() > 0 }) {
-		t.Fatal("expected the poller to fetch GET /v1/rules at least once")
-	}
+	require.True(t, waitFor(t, time.Second, func() bool { return server.requestsN.Load() > 0 }),
+		"expected the poller to fetch GET /v1/rules at least once")
 
 	active := h.ActiveRules()
-	if active == nil || len(*active) == 0 || (*active)[0].ID != "r1" {
-		t.Fatal("expected the first successful fetch to swap the active rule set to the server's rules")
-	}
+	require.NotNil(t, active,
+		"expected the first successful fetch to swap the active rule set to the server's rules")
+	require.NotEmpty(t, *active,
+		"expected the first successful fetch to swap the active rule set to the server's rules")
+	require.Equal(t, "r1", (*active)[0].ID,
+		"expected the first successful fetch to swap the active rule set to the server's rules")
 
 	// sdk.rules-activated should appear as a distinct record from
 	// sdk.started once the fetch succeeds.
-	if !waitFor(t, time.Second, func() bool { return spy.recordCount() >= 2 }) {
-		t.Fatal("expected a second chained event (sdk.rules-activated) after the first successful rules fetch")
-	}
+	require.True(t, waitFor(t, time.Second, func() bool { return spy.recordCount() >= 2 }),
+		"expected a second chained event (sdk.rules-activated) after the first successful rules fetch")
 }
 
 func TestPoller_ETagSentOnSubsequentFetch(t *testing.T) {
@@ -161,9 +164,8 @@ func TestPoller_ETagSentOnSubsequentFetch(t *testing.T) {
 	h := newTestHandler(t, newSpyHandler(true), ledgerly.WithRulesURL(server.URL+"/v1/rules"), ledgerly.WithRefreshInterval(20*time.Millisecond))
 	_ = h
 
-	if !waitFor(t, time.Second, func() bool { return server.requestsN.Load() >= 2 }) {
-		t.Fatal("expected the poller to make at least two fetches, the second carrying If-None-Match")
-	}
+	require.True(t, waitFor(t, time.Second, func() bool { return server.requestsN.Load() >= 2 }),
+		"expected the poller to make at least two fetches, the second carrying If-None-Match")
 }
 
 func TestPoller_304_NoOp(t *testing.T) {
@@ -173,14 +175,12 @@ func TestPoller_304_NoOp(t *testing.T) {
 	h := newTestHandler(t, newSpyHandler(true), ledgerly.WithRulesURL(server.URL+"/v1/rules"), ledgerly.WithRefreshInterval(20*time.Millisecond))
 
 	firstSwap := h.ActiveRules()
-	if !waitFor(t, time.Second, func() bool { return server.requestsN.Load() >= 3 }) {
-		t.Fatal("expected the poller to keep polling on the refresh interval")
-	}
+	require.True(t, waitFor(t, time.Second, func() bool { return server.requestsN.Load() >= 3 }),
+		"expected the poller to keep polling on the refresh interval")
 	secondSwap := h.ActiveRules()
 
-	if firstSwap != secondSwap {
-		t.Fatal("expected a 304 Not Modified response to be a no-op: the active rule set pointer should not change")
-	}
+	require.Same(t, firstSwap, secondSwap,
+		"expected a 304 Not Modified response to be a no-op: the active rule set pointer should not change")
 }
 
 func TestPoller_SchemaVersion2_Refused_KeepsCurrentRules(t *testing.T) {
@@ -192,9 +192,12 @@ func TestPoller_SchemaVersion2_Refused_KeepsCurrentRules(t *testing.T) {
 	waitFor(t, 500*time.Millisecond, func() bool { return server.requestsN.Load() > 0 })
 
 	active := h.ActiveRules()
-	if active == nil || len(*active) != 1 || (*active)[0].EventType != "project.delete" {
-		t.Fatal("expected an envelope with an unrecognized schema-version to be refused, keeping the compiled-in fallback rules active")
-	}
+	require.NotNil(t, active,
+		"expected an envelope with an unrecognized schema-version to be refused, keeping the compiled-in fallback rules active")
+	require.Len(t, *active, 1,
+		"expected an envelope with an unrecognized schema-version to be refused, keeping the compiled-in fallback rules active")
+	require.Equal(t, "project.delete", (*active)[0].EventType,
+		"expected an envelope with an unrecognized schema-version to be refused, keeping the compiled-in fallback rules active")
 }
 
 func TestFetchRules_RefusesOversizedEnvelope(t *testing.T) {
@@ -210,7 +213,6 @@ func TestFetchRules_RefusesOversizedEnvelope(t *testing.T) {
 	defer server.Close()
 
 	c := ledgerly.NewAPIClient("", server.URL+"/v1/rules", "", nil)
-	if _, _, _, err := c.FetchRules(context.Background(), ""); err == nil {
-		t.Fatal("expected fetchRules to refuse an oversized rules envelope, got nil error")
-	}
+	_, _, _, err := c.FetchRules(context.Background(), "")
+	require.Error(t, err, "expected fetchRules to refuse an oversized rules envelope, got nil error")
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	ledgerly "github.com/kurisu1024/ledgerly/sdk/go"
+	"github.com/stretchr/testify/require"
 )
 
 // spyHandler is a minimal slog.Handler that records every record it
@@ -61,31 +62,23 @@ func newTestHandler(t *testing.T, next slog.Handler, opts ...ledgerly.Option) *l
 	t.Helper()
 	allOpts := append([]ledgerly.Option{ledgerly.WithBufferDir(t.TempDir())}, opts...)
 	h, err := ledgerly.NewHandler(fallbackRules(), next, allOpts...)
-	if err != nil {
-		t.Fatalf("NewHandler: %v", err)
-	}
+	require.NoError(t, err, "NewHandler: %v", err)
 	return h
 }
 
 func TestNewHandler_ErrorsOnEmptyFallback(t *testing.T) {
 	_, err := ledgerly.NewHandler(nil, newSpyHandler(true), ledgerly.WithBufferDir(t.TempDir()))
-	if err == nil {
-		t.Fatal("expected an error for an empty fallback rule-set, got nil")
-	}
+	require.Error(t, err, "expected an error for an empty fallback rule-set, got nil")
 }
 
 func TestNewHandler_ErrorsOnMissingBufferDir(t *testing.T) {
 	_, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true))
-	if err == nil {
-		t.Fatal("expected an error when WithBufferDir is not supplied, got nil")
-	}
+	require.Error(t, err, "expected an error when WithBufferDir is not supplied, got nil")
 }
 
 func TestNewHandler_ErrorsOnNilNext(t *testing.T) {
 	_, err := ledgerly.NewHandler(fallbackRules(), nil, ledgerly.WithBufferDir(t.TempDir()))
-	if err == nil {
-		t.Fatal("expected an error for a nil next handler, got nil")
-	}
+	require.Error(t, err, "expected an error for a nil next handler, got nil")
 }
 
 func TestHandler_Tee_AlwaysReachesNext(t *testing.T) {
@@ -96,9 +89,8 @@ func TestHandler_Tee_AlwaysReachesNext(t *testing.T) {
 	logger.Info("plain log line, no event-type attr")
 	logger.Info("matcher-eligible line", "event-type", "project.delete")
 
-	if got := spy.recordCount(); got != 2 {
-		t.Fatalf("expected next to receive both records regardless of matcher outcome, got %d", got)
-	}
+	got := spy.recordCount()
+	require.Equal(t, 2, got, "expected next to receive both records regardless of matcher outcome, got %d", got)
 }
 
 // minLevelSpyHandler is a spyHandler whose Enabled applies a level
@@ -126,27 +118,23 @@ func TestHandler_Tee_SkipsRecordsNextDisabled_CaptureStillDelivers(t *testing.T)
 
 	logger.Debug("delete", "event-type", "project.delete")
 
-	if !waitFor(t, time.Second, func() bool { return server.acceptedCount() >= 1 }) {
-		t.Fatal("expected the DEBUG record to be captured and delivered despite next disabling debug")
-	}
-	if got := next.recordCount(); got != 0 {
-		t.Fatalf("expected the DEBUG record NOT to be teed to next (next.Enabled(debug) is false), got %d records", got)
-	}
+	require.True(t, waitFor(t, time.Second, func() bool { return server.acceptedCount() >= 1 }),
+		"expected the DEBUG record to be captured and delivered despite next disabling debug")
+	got := next.recordCount()
+	require.Equal(t, 0, got,
+		"expected the DEBUG record NOT to be teed to next (next.Enabled(debug) is false), got %d records", got)
 
 	// An INFO record still tees normally.
 	logger.Info("delete", "event-type", "project.delete")
-	if got := next.recordCount(); got != 1 {
-		t.Fatalf("expected the INFO record to tee to next, got %d records", got)
-	}
-	if !waitFor(t, time.Second, func() bool { return server.acceptedCount() >= 2 }) {
-		t.Fatal("expected the INFO record to also be captured and delivered")
-	}
+	got = next.recordCount()
+	require.Equal(t, 1, got, "expected the INFO record to tee to next, got %d records", got)
+	require.True(t, waitFor(t, time.Second, func() bool { return server.acceptedCount() >= 2 }),
+		"expected the INFO record to also be captured and delivered")
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if err := h.Close(ctx); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
+	err := h.Close(ctx)
+	require.NoError(t, err, "Close: %v", err)
 }
 
 func TestHandler_Enabled_TrueWhenOnlyRulesWantLevel(t *testing.T) {
@@ -157,9 +145,8 @@ func TestHandler_Enabled_TrueWhenOnlyRulesWantLevel(t *testing.T) {
 	spy := newSpyHandler(false) // next disables everything by default in this test
 	h := newTestHandler(t, spy)
 
-	if !h.Enabled(context.Background(), slog.LevelDebug) {
-		t.Fatal("expected Enabled(debug) to be true because the active rule set wants debug, even though next does not enable it")
-	}
+	require.True(t, h.Enabled(context.Background(), slog.LevelDebug),
+		"expected Enabled(debug) to be true because the active rule set wants debug, even though next does not enable it")
 }
 
 func TestHandler_SelfSuppression_InternalLogNeverReachesCapture(t *testing.T) {
@@ -168,12 +155,12 @@ func TestHandler_SelfSuppression_InternalLogNeverReachesCapture(t *testing.T) {
 
 	h.LogInternal(context.Background(), slog.LevelInfo, "sdk internal diagnostic")
 
-	if got := spy.recordCount(); got != 1 {
-		t.Fatalf("expected the internal diagnostic to still reach next (guard #1 bypasses Handle, not next), got %d records", got)
-	}
-	if attempts := h.CaptureAttempts(); attempts != 0 {
-		t.Fatalf("expected logInternal to bypass the capture pipeline entirely, got %d capture attempts", attempts)
-	}
+	got := spy.recordCount()
+	require.Equal(t, 1, got,
+		"expected the internal diagnostic to still reach next (guard #1 bypasses Handle, not next), got %d records", got)
+	attempts := h.CaptureAttempts()
+	require.Equal(t, int64(0), attempts,
+		"expected logInternal to bypass the capture pipeline entirely, got %d capture attempts", attempts)
 }
 
 func TestHandler_UserInternalAttr_HasNoSuppressionSemantics(t *testing.T) {
@@ -189,18 +176,16 @@ func TestHandler_UserInternalAttr_HasNoSuppressionSemantics(t *testing.T) {
 	logger := slog.New(h)
 	logger.Info("evasion attempt", "event-type", "project.delete", ledgerly.InternalAttr, true)
 
-	if attempts := h.CaptureAttempts(); attempts != 1 {
-		t.Fatalf("expected a user record carrying %q to reach the capture pipeline like any other, got %d capture attempts", ledgerly.InternalAttr, attempts)
-	}
-	if !waitFor(t, time.Second, func() bool { return server.acceptedCount() >= 1 }) {
-		t.Fatalf("expected the record carrying %q to be captured and delivered normally, got none", ledgerly.InternalAttr)
-	}
+	attempts := h.CaptureAttempts()
+	require.Equal(t, int64(1), attempts,
+		"expected a user record carrying %q to reach the capture pipeline like any other, got %d capture attempts", ledgerly.InternalAttr, attempts)
+	require.True(t, waitFor(t, time.Second, func() bool { return server.acceptedCount() >= 1 }),
+		"expected the record carrying %q to be captured and delivered normally, got none", ledgerly.InternalAttr)
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if err := h.Close(ctx); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
+	err := h.Close(ctx)
+	require.NoError(t, err, "Close: %v", err)
 }
 
 func TestHandler_InternalDiagnostics_NeverEnterCaptureEvenWithMatchingRules(t *testing.T) {
@@ -223,24 +208,21 @@ func TestHandler_InternalDiagnostics_NeverEnterCaptureEvenWithMatchingRules(t *t
 		ledgerly.WithEventsURL(events.URL+"/v1/events"),
 		ledgerly.WithRulesURL(rules.URL+"/v1/rules"),
 	)
-	if err != nil {
-		t.Fatalf("NewHandler: %v", err)
-	}
+	require.NoError(t, err, "NewHandler: %v", err)
 
 	// Both regime transitions (sdk.started, sdk.rules-activated) have fired
 	// by the time NewHandler returns; drain delivery via Close.
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if err := h.Close(ctx); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
+	err = h.Close(ctx)
+	require.NoError(t, err, "Close: %v", err)
 
-	if attempts := h.CaptureAttempts(); attempts != 0 {
-		t.Fatalf("expected internal diagnostics to bypass Handle entirely (no recursion path), got %d capture attempts", attempts)
-	}
-	if got := events.acceptedCount(); got != 2 {
-		t.Fatalf("expected exactly the 2 directly-enqueued regime events (no recursive re-capture), got %d", got)
-	}
+	attempts := h.CaptureAttempts()
+	require.Equal(t, int64(0), attempts,
+		"expected internal diagnostics to bypass Handle entirely (no recursion path), got %d capture attempts", attempts)
+	got := events.acceptedCount()
+	require.Equal(t, 2, got,
+		"expected exactly the 2 directly-enqueued regime events (no recursive re-capture), got %d", got)
 }
 
 func TestHandler_WithAttrs_VisibleOnNext(t *testing.T) {
@@ -248,20 +230,16 @@ func TestHandler_WithAttrs_VisibleOnNext(t *testing.T) {
 	h := newTestHandler(t, spy)
 
 	derived, ok := h.WithAttrs([]slog.Attr{slog.String("component", "billing")}).(*ledgerly.Handler)
-	if !ok {
-		t.Fatalf("expected WithAttrs to return a *Handler, got %T", derived)
-	}
+	require.True(t, ok, "expected WithAttrs to return a *Handler, got %T", derived)
 	derivedSpy, ok := derived.Next().(*spyHandler)
-	if !ok {
-		t.Fatalf("expected the derived handler's next to be a *spyHandler, got %T", derived.Next())
-	}
+	require.True(t, ok, "expected the derived handler's next to be a *spyHandler, got %T", derived.Next())
 
 	logger := slog.New(derived)
 	logger.Info("attributed line")
 
-	if got := derivedSpy.recordCount(); got != 1 {
-		t.Fatalf("expected the derived handler's record to reach its (attribute-carrying) next, got %d", got)
-	}
+	got := derivedSpy.recordCount()
+	require.Equal(t, 1, got,
+		"expected the derived handler's record to reach its (attribute-carrying) next, got %d", got)
 }
 
 func TestHandler_WithGroup_VisibleOnNext(t *testing.T) {
@@ -269,18 +247,13 @@ func TestHandler_WithGroup_VisibleOnNext(t *testing.T) {
 	h := newTestHandler(t, spy)
 
 	derived, ok := h.WithGroup("billing").(*ledgerly.Handler)
-	if !ok {
-		t.Fatalf("expected WithGroup to return a *Handler, got %T", derived)
-	}
+	require.True(t, ok, "expected WithGroup to return a *Handler, got %T", derived)
 	derivedSpy, ok := derived.Next().(*spyHandler)
-	if !ok {
-		t.Fatalf("expected the derived handler's next to be a *spyHandler, got %T", derived.Next())
-	}
+	require.True(t, ok, "expected the derived handler's next to be a *spyHandler, got %T", derived.Next())
 
 	logger := slog.New(derived)
 	logger.Info("grouped line", "amount", 100)
 
-	if got := derivedSpy.recordCount(); got != 1 {
-		t.Fatalf("expected the grouped handler's record to reach its (grouped) next, got %d", got)
-	}
+	got := derivedSpy.recordCount()
+	require.Equal(t, 1, got, "expected the grouped handler's record to reach its (grouped) next, got %d", got)
 }

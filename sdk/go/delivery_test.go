@@ -3,7 +3,6 @@ package ledgerly_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +12,8 @@ import (
 	"time"
 
 	ledgerly "github.com/kurisu1024/ledgerly/sdk/go"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // countingEventsServer records every POST /v1/events it receives and
@@ -84,15 +85,13 @@ func TestDelivery_MatchedEvent_ReachesServerAs202(t *testing.T) {
 	logger := slog.New(h)
 	logger.Info("delete", "event-type", "project.delete")
 
-	if !waitFor(t, 500*time.Millisecond, func() bool { return server.requestCount() > 0 }) {
-		t.Fatal("expected the matched event to reach the server as a POST /v1/events, got none")
-	}
+	require.True(t, waitFor(t, 500*time.Millisecond, func() bool { return server.requestCount() > 0 }),
+		"expected the matched event to reach the server as a POST /v1/events, got none")
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if err := h.Close(ctx); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
+	err := h.Close(ctx)
+	require.NoError(t, err, "Close: %v", err)
 }
 
 func TestDelivery_Close_DrainsQueueAndLeavesBufferEmpty(t *testing.T) {
@@ -105,17 +104,12 @@ func TestDelivery_Close_DrainsQueueAndLeavesBufferEmpty(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if err := h.Close(ctx); err != nil {
-		t.Fatalf("expected Close to drain the queue and return no error, got %v", err)
-	}
+	err := h.Close(ctx)
+	require.NoError(t, err, "expected Close to drain the queue and return no error, got %v", err)
 
 	empty, err := h.BufferIsEmpty()
-	if err != nil {
-		t.Fatalf("buf.isEmpty: %v", err)
-	}
-	if !empty {
-		t.Fatal("expected the disk buffer to be empty after a clean Close drains delivery")
-	}
+	require.NoError(t, err, "buf.isEmpty: %v", err)
+	require.True(t, empty, "expected the disk buffer to be empty after a clean Close drains delivery")
 }
 
 func TestDelivery_SpillOnOutage_ThenOrderedReplay(t *testing.T) {
@@ -131,9 +125,8 @@ func TestDelivery_SpillOnOutage_ThenOrderedReplay(t *testing.T) {
 	logger.Info("second", "event-type", "project.delete", "marker", "2")
 	logger.Info("third", "event-type", "project.delete", "marker", "3")
 
-	if !waitFor(t, 2*time.Second, func() bool { return server.acceptedCount() >= 3 }) {
-		t.Fatalf("expected all 3 events to eventually be accepted after the outage clears, got %d", server.acceptedCount())
-	}
+	require.True(t, waitFor(t, 2*time.Second, func() bool { return server.acceptedCount() >= 3 }),
+		"expected all 3 events to eventually be accepted after the outage clears, got %d", server.acceptedCount())
 }
 
 func TestDelivery_RestartReplay_PreservesOriginalStamps(t *testing.T) {
@@ -145,9 +138,7 @@ func TestDelivery_RestartReplay_PreservesOriginalStamps(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	first, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true), ledgerly.WithBufferDir(bufferDir), ledgerly.WithEventsURL(dead.URL+"/v1/events"))
-	if err != nil {
-		t.Fatalf("NewHandler (first instance): %v", err)
-	}
+	require.NoError(t, err, "NewHandler (first instance): %v", err)
 	slog.New(first).Info("delete", "event-type", "project.delete")
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -161,18 +152,15 @@ func TestDelivery_RestartReplay_PreservesOriginalStamps(t *testing.T) {
 	defer live.Close()
 
 	second, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true), ledgerly.WithBufferDir(bufferDir), ledgerly.WithEventsURL(live.URL+"/v1/events"))
-	if err != nil {
-		t.Fatalf("NewHandler (second instance): %v", err)
-	}
+	require.NoError(t, err, "NewHandler (second instance): %v", err)
 	defer func() {
 		ctx2, cancel2 := context.WithTimeout(context.Background(), time.Second)
 		defer cancel2()
 		_ = second.Close(ctx2)
 	}()
 
-	if !waitFor(t, time.Second, func() bool { return live.acceptedCount() > 0 }) {
-		t.Fatal("expected the restarted handler to replay the spilled event to the now-live server")
-	}
+	require.True(t, waitFor(t, time.Second, func() bool { return live.acceptedCount() > 0 }),
+		"expected the restarted handler to replay the spilled event to the now-live server")
 }
 
 func TestDelivery_CloseTimeout_SpillsUndeliveredRecordsForReplay(t *testing.T) {
@@ -186,9 +174,7 @@ func TestDelivery_CloseTimeout_SpillsUndeliveredRecordsForReplay(t *testing.T) {
 	defer hang.Close()
 
 	h, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true), ledgerly.WithBufferDir(bufferDir), ledgerly.WithEventsURL(hang.URL+"/v1/events"))
-	if err != nil {
-		t.Fatalf("NewHandler: %v", err)
-	}
+	require.NoError(t, err, "NewHandler: %v", err)
 	instanceID := h.InstanceID()
 
 	logger := slog.New(h)
@@ -202,23 +188,18 @@ func TestDelivery_CloseTimeout_SpillsUndeliveredRecordsForReplay(t *testing.T) {
 	// to the disk buffer for the next instance to replay.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := h.Close(ctx); !errors.Is(err, context.Canceled) {
-		t.Fatalf("expected Close on an expired context to surface ctx's error, got %v", err)
-	}
+	err = h.Close(ctx)
+	require.ErrorIs(t, err, context.Canceled,
+		"expected Close on an expired context to surface ctx's error, got %v", err)
 
 	// Reopen the buffer dir as a fresh instance would and assert every
 	// enqueued record is present for replay with original stamps intact.
 	b, err := ledgerly.OpenBuffer(bufferDir)
-	if err != nil {
-		t.Fatalf("openBuffer after Close: %v", err)
-	}
+	require.NoError(t, err, "openBuffer after Close: %v", err)
 	records, err := b.Replay()
-	if err != nil {
-		t.Fatalf("replay: %v", err)
-	}
-	if len(records) != n {
-		t.Fatalf("expected all %d undelivered records spilled to the buffer on Close, got %d: %q", n, len(records), records)
-	}
+	require.NoError(t, err, "replay: %v", err)
+	require.Len(t, records, n,
+		"expected all %d undelivered records spilled to the buffer on Close, got %d: %q", n, len(records), records)
 
 	markers := map[string]bool{}
 	seqs := map[string]bool{}
@@ -226,25 +207,19 @@ func TestDelivery_CloseTimeout_SpillsUndeliveredRecordsForReplay(t *testing.T) {
 		var ev struct {
 			Metadata map[string]string `json:"metadata"`
 		}
-		if err := json.Unmarshal(rec, &ev); err != nil {
-			t.Fatalf("decoding spilled record %q: %v", rec, err)
-		}
-		if ev.Metadata[ledgerly.MetaInstanceID] != instanceID {
-			t.Fatalf("expected the original %s stamp %q to survive spill, got %q", ledgerly.MetaInstanceID, instanceID, ev.Metadata[ledgerly.MetaInstanceID])
-		}
-		if ev.Metadata[ledgerly.MetaSeq] == "" {
-			t.Fatalf("expected an original %s stamp on the spilled record, metadata = %v", ledgerly.MetaSeq, ev.Metadata)
-		}
+		err := json.Unmarshal(rec, &ev)
+		require.NoError(t, err, "decoding spilled record %q: %v", rec, err)
+		require.Equal(t, instanceID, ev.Metadata[ledgerly.MetaInstanceID],
+			"expected the original %s stamp %q to survive spill, got %q", ledgerly.MetaInstanceID, instanceID, ev.Metadata[ledgerly.MetaInstanceID])
+		require.NotEmpty(t, ev.Metadata[ledgerly.MetaSeq],
+			"expected an original %s stamp on the spilled record, metadata = %v", ledgerly.MetaSeq, ev.Metadata)
 		seqs[ev.Metadata[ledgerly.MetaSeq]] = true
 		markers[ev.Metadata["marker"]] = true
 	}
-	if len(seqs) != n {
-		t.Fatalf("expected %d distinct original %s stamps, got %d", n, ledgerly.MetaSeq, len(seqs))
-	}
+	require.Len(t, seqs, n, "expected %d distinct original %s stamps, got %d", n, ledgerly.MetaSeq, len(seqs))
 	for i := 0; i < n; i++ {
-		if !markers[strconv.Itoa(i)] {
-			t.Fatalf("expected spilled records to cover every enqueued marker, missing %d (got %v)", i, markers)
-		}
+		require.True(t, markers[strconv.Itoa(i)],
+			"expected spilled records to cover every enqueued marker, missing %d (got %v)", i, markers)
 	}
 }
 
@@ -265,8 +240,6 @@ func TestBackoffDuration_DoublesAndCapsAtMax(t *testing.T) {
 	}
 	for _, c := range cases {
 		got := ledgerly.BackoffDuration(c.attempt, base, max)
-		if got != c.want {
-			t.Errorf("backoffDuration(%d, %s, %s) = %s, want %s", c.attempt, base, max, got, c.want)
-		}
+		assert.Equal(t, c.want, got, "backoffDuration(%d, %s, %s) = %s, want %s", c.attempt, base, max, got, c.want)
 	}
 }
