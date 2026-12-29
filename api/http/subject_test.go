@@ -22,8 +22,7 @@ import (
 
 // TestAuthMiddleware_PropagatesSubject pins the ADR-0002 requirement that
 // the JWT's sub claim is available to handlers (rule-mutation audit events
-// need an actor). RED: authMiddleware does not stash subjectKey yet, so
-// getSubject always errors until GREEN.
+// need an actor).
 func TestAuthMiddleware_PropagatesSubject(t *testing.T) {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
