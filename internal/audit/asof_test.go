@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kurisu1024/ledgerly/internal/audit"
+	"github.com/stretchr/testify/require"
 )
 
 // eventAt builds a real, correctly-hashed event via audit.NewEvent, then
@@ -46,19 +47,14 @@ func TestCutAtTime_BasicPrefix(t *testing.T) {
 	got := audit.CutAtTime(chain, cutAt)
 
 	t.Log("\tThen the result should contain exactly the first 3 events")
-	if len(got.Events) != 3 {
-		t.Fatalf("\t%s\tExpected 3 events in prefix, got %d", fail, len(got.Events))
-	}
+	require.Len(t, got.Events, 3, "Expected 3 events in prefix, got %d", len(got.Events))
 	for i, want := range []string{"a0", "a1", "a2"} {
-		if got.Events[i].Action != want {
-			t.Fatalf("\t%s\tEvent %d action mismatch: got %s, want %s", fail, i, got.Events[i].Action, want)
-		}
+		require.Equal(t, want, got.Events[i].Action,
+			"Event %d action mismatch: got %s, want %s", i, got.Events[i].Action, want)
 	}
 
 	t.Log("\tAnd the result should verify as a valid chain")
-	if !audit.VerifyChain(got) {
-		t.Fatalf("\t%s\tCut prefix failed VerifyChain", fail)
-	}
+	require.True(t, audit.VerifyChain(got), "Cut prefix failed VerifyChain")
 	t.Logf("\t%s\tBasic prefix cut correct and verifiable\n", pass)
 }
 
@@ -88,17 +84,12 @@ func TestCutAtTime_AdversarialOutOfOrder(t *testing.T) {
 	got := audit.CutAtTime(chain, cutAt)
 
 	t.Log("\tThen the result should contain only the genesis-anchored prefix [10:00] — the append-order walk must stop at 10:05, even though 10:02 (later in append order) is <= 10:03")
-	if len(got.Events) != 1 {
-		t.Fatalf("\t%s\tExpected 1 event in prefix, got %d (actions: %v)", fail, len(got.Events), actionsOf(got))
-	}
-	if got.Events[0].Action != "e0-1000" {
-		t.Fatalf("\t%s\tExpected only the 10:00 event, got %s", fail, got.Events[0].Action)
-	}
+	require.Len(t, got.Events, 1,
+		"Expected 1 event in prefix, got %d (actions: %v)", len(got.Events), actionsOf(got))
+	require.Equal(t, "e0-1000", got.Events[0].Action, "Expected only the 10:00 event, got %s", got.Events[0].Action)
 
 	t.Log("\tAnd the cut prefix should verify")
-	if !audit.VerifyChain(got) {
-		t.Fatalf("\t%s\tCut prefix failed VerifyChain", fail)
-	}
+	require.True(t, audit.VerifyChain(got), "Cut prefix failed VerifyChain")
 	t.Logf("\t%s\tAppend-order cut produced the correct genesis-anchored prefix\n", pass)
 
 	t.Log("\tWhen a naive occurred-at<=t filter is applied instead (selecting events 0 and 2 by timestamp, keeping their original hashes unchanged)")
@@ -108,9 +99,8 @@ func TestCutAtTime_AdversarialOutOfOrder(t *testing.T) {
 	}
 
 	t.Log("\tThen the naive filter's subset must FAIL verification — it disproves itself, because event 2's PrevHash links to event 1, which is missing")
-	if audit.VerifyChain(naive) {
-		t.Fatalf("\t%s\tNaive timestamp-filtered subset unexpectedly verified — this is the splice bug the append-order cut exists to prevent", fail)
-	}
+	require.False(t, audit.VerifyChain(naive),
+		"Naive timestamp-filtered subset unexpectedly verified — this is the splice bug the append-order cut exists to prevent")
 	t.Logf("\t%s\tConfirmed: naive occurred-at filter produces a self-disproving export\n", pass)
 }
 
@@ -139,9 +129,7 @@ func TestCutAtTime_BeforeFirstEvent(t *testing.T) {
 	got := audit.CutAtTime(chain, cutAt)
 
 	t.Log("\tThen the result should have zero events")
-	if len(got.Events) != 0 {
-		t.Fatalf("\t%s\tExpected 0 events, got %d", fail, len(got.Events))
-	}
+	require.Empty(t, got.Events, "Expected 0 events, got %d", len(got.Events))
 	t.Logf("\t%s\tCut-before-first-event correctly produced an empty prefix\n", pass)
 }
 
@@ -162,12 +150,8 @@ func TestCutAtTime_AfterLastEvent(t *testing.T) {
 	got := audit.CutAtTime(chain, cutAt)
 
 	t.Log("\tThen the result should contain every event, unchanged")
-	if len(got.Events) != len(chain.Events) {
-		t.Fatalf("\t%s\tExpected %d events, got %d", fail, len(chain.Events), len(got.Events))
-	}
-	if !audit.VerifyChain(got) {
-		t.Fatalf("\t%s\tFull chain cut failed VerifyChain", fail)
-	}
+	require.Len(t, got.Events, len(chain.Events), "Expected %d events, got %d", len(chain.Events), len(got.Events))
+	require.True(t, audit.VerifyChain(got), "Full chain cut failed VerifyChain")
 	t.Logf("\t%s\tCut-after-last-event correctly returned the full chain\n", pass)
 }
 
@@ -188,12 +172,9 @@ func TestCutAtTime_NanosecondBoundaryInclusive(t *testing.T) {
 	got := audit.CutAtTime(chain, boundary)
 
 	t.Log("\tThen only the event at the exact boundary should be included (inclusive)")
-	if len(got.Events) != 1 {
-		t.Fatalf("\t%s\tExpected 1 event at the inclusive boundary, got %d", fail, len(got.Events))
-	}
-	if got.Events[0].Action != "at-boundary" {
-		t.Fatalf("\t%s\tExpected the boundary event, got %s", fail, got.Events[0].Action)
-	}
+	require.Len(t, got.Events, 1, "Expected 1 event at the inclusive boundary, got %d", len(got.Events))
+	require.Equal(t, "at-boundary", got.Events[0].Action,
+		"Expected the boundary event, got %s", got.Events[0].Action)
 	t.Logf("\t%s\tNanosecond boundary is correctly inclusive\n", pass)
 }
 
@@ -214,17 +195,13 @@ func TestCutAtTime_Immutability(t *testing.T) {
 
 	t.Log("\tWhen CutAtTime is called and the returned chain's events are mutated")
 	got := audit.CutAtTime(chain, base.Add(1*time.Hour))
-	if len(got.Events) == 0 {
-		t.Fatalf("\t%s\tExpected a non-empty prefix to mutate", fail)
-	}
+	require.NotEmpty(t, got.Events, "Expected a non-empty prefix to mutate")
 	got.Events[0].Action = "mutated-by-caller"
 
 	t.Log("\tThen the original chain must be unaffected")
-	if chain.Events[0].Action != originalAction {
-		t.Fatalf("\t%s\tCutAtTime leaked mutation into the original chain: got action %q, want %q", fail, chain.Events[0].Action, originalAction)
-	}
-	if len(chain.Events) != originalLen {
-		t.Fatalf("\t%s\tCutAtTime changed the original chain's length: got %d, want %d", fail, len(chain.Events), originalLen)
-	}
+	require.Equal(t, originalAction, chain.Events[0].Action,
+		"CutAtTime leaked mutation into the original chain: got action %q, want %q", chain.Events[0].Action, originalAction)
+	require.Len(t, chain.Events, originalLen,
+		"CutAtTime changed the original chain's length: got %d, want %d", len(chain.Events), originalLen)
 	t.Logf("\t%s\tCutAtTime did not mutate its input\n", pass)
 }
