@@ -2,7 +2,7 @@
 
 This file lists where ledgerly's Go code departs from [go-guide.md](go-guide.md). It is the work list for bringing the old code in line. Each group is sized to become one issue and one pull request.
 
-Measured on 2026-12-28 at commit `bb1c872`. The counts in groups 2 and 3, the TS-E02 and TS-L14 counts, and the Tiger table and totals were measured again on 2026-12-29, after the tests moved to external packages. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
+Measured on 2026-12-28 at commit `bb1c872`. The count in group 3, the TS-E02 and TS-L14 counts, and the Tiger table and totals were measured again on 2026-12-29, after the tests moved to external packages. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
 
 **Limits for every conversion:** no hashed field, hash order or tenant check changes. Behaviour stays the same, and the tests that pass before the change pass after it.
 
@@ -10,20 +10,16 @@ Measured on 2026-12-28 at commit `bb1c872`. The counts in groups 2 and 3, the TS
 
 A later group is easier when an earlier one is done.
 
-1. Tests: groups 2 to 4. Tests through the public API make every later change safe to check.
+1. Tests: groups 3 and 4. Tests through the public API make every later change safe to check.
 2. Construction and dependencies: groups 5 to 9.
 3. Errors: groups 10 and 11.
 4. Documentation: group 13.
 
 ## Tests
 
-### 2. Assertions written by hand (guide 8.4)
-
-No test uses testify. There are 606 calls to `t.Errorf`, `t.Fatalf`, `t.Fatal` or `t.Error` across the 43 `_test.go` files of both modules. 37 of those files hold a test function. The other six are two files of shared helpers and the four `export_test.go` files. testify is already in the root `go.mod` as an indirect dependency. `sdk/go` has no dependencies today and gains this one for tests only.
-
 ### 3. Test names and grouping (guide 8.5)
 
-126 of 171 test functions have an underscore in their name, such as `TestFetchBlock_OtherTenant_NotFound` (`internal/storage/postgres/postgres_test.go:85`). Only 10 calls to `t.Run` exist.
+126 of 171 test functions have an underscore in their name, such as `TestFetchBlock_OtherTenant_NotFound` (`internal/storage/postgres/postgres_test.go:74`). Only 10 calls to `t.Run` exist.
 
 ### 4. No shared storage suite (guide 8.6)
 

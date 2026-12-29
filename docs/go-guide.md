@@ -249,7 +249,7 @@ func TestStorage(t *testing.T) {
 
 The rules of the `Storage` interface are written once, as a function that takes a way to build a store. The suite runs once for the memory backend and once for Postgres.
 
-**Why:** today the memory tests and the Postgres tests are separate files with different cases. The Postgres tests check that another tenant's block is not found (`internal/storage/postgres/postgres_test.go:85`). The memory tests have no such case. One suite means a rule that holds for one backend is checked for both.
+**Why:** today the memory tests and the Postgres tests are separate files with different cases. The Postgres tests check that another tenant's block is not found (`internal/storage/postgres/postgres_test.go:74`). The memory tests have no such case. One suite means a rule that holds for one backend is checked for both.
 
 A test that is true for only one backend stays in that backend's package. Surviving a restart is an example.
 
