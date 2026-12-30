@@ -31,7 +31,12 @@ func (r *recordingWriter) eventCount() int {
 	return r.events
 }
 
-func TestFlushAfterStop(t *testing.T) {
+func TestFlush(t *testing.T) {
+	t.Run("AfterStop", testFlushAfterStop)
+	t.Run("PersistsQueuedEvents", testFlushPersistsQueuedEvents)
+}
+
+func testFlushAfterStop(t *testing.T) {
 	t.Log("\tGiven a started worker that has been stopped")
 	q := make(chan audit.Event, 1)
 	w := audit.NewBatchInsertWorker(3, time.Hour, audit.NoOpEventChainWriter{}, q, zap.NewNop()).
@@ -50,7 +55,7 @@ func TestFlushAfterStop(t *testing.T) {
 	}
 }
 
-func TestFlushPersistsQueuedEvents(t *testing.T) {
+func testFlushPersistsQueuedEvents(t *testing.T) {
 	t.Log("\tGiven a worker with a long flush interval and queued events")
 	q := make(chan audit.Event, 10)
 	rec := &recordingWriter{}

@@ -32,7 +32,7 @@ func TestVerifyChainReport(t *testing.T) {
 		want  audit.VerifyResult
 	}{
 		{
-			name: "verified chain",
+			name: "VerifiedChain",
 			chain: func() audit.EventChain {
 				return newVerifyTestChain(uuid.New())
 			},
@@ -44,7 +44,7 @@ func TestVerifyChainReport(t *testing.T) {
 			},
 		},
 		{
-			name: "mutated action at index 2",
+			name: "MutatedActionAtIndex2",
 			chain: func() audit.EventChain {
 				c := newVerifyTestChain(uuid.New())
 				c.Events[2].Action = "project.delete"
@@ -58,7 +58,7 @@ func TestVerifyChainReport(t *testing.T) {
 			},
 		},
 		{
-			name: "broken prev hash",
+			name: "BrokenPrevHash",
 			chain: func() audit.EventChain {
 				c := newVerifyTestChain(uuid.New())
 				c.Events[3].PrevHash = []byte("not-a-real-hash")
@@ -72,7 +72,7 @@ func TestVerifyChainReport(t *testing.T) {
 			},
 		},
 		{
-			name: "foreign chain id",
+			name: "ForeignChainID",
 			chain: func() audit.EventChain {
 				c := newVerifyTestChain(uuid.New())
 				c.Events[1].ChainID = uuid.New()
@@ -86,7 +86,7 @@ func TestVerifyChainReport(t *testing.T) {
 			},
 		},
 		{
-			name: "second tenant mixed in",
+			name: "SecondTenantMixedIn",
 			chain: func() audit.EventChain {
 				c := newVerifyTestChain(uuid.New())
 				c.Events[4].TenantID = uuid.New()
@@ -100,7 +100,7 @@ func TestVerifyChainReport(t *testing.T) {
 			},
 		},
 		{
-			name: "empty chain",
+			name: "EmptyChain",
 			chain: func() audit.EventChain {
 				return audit.NewEventChain(verifyChainSize)
 			},
