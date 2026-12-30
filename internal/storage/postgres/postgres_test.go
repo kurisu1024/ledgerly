@@ -9,6 +9,7 @@ import (
 	"github.com/kurisu1024/ledgerly/internal/audit"
 	"github.com/kurisu1024/ledgerly/internal/storage"
 	"github.com/kurisu1024/ledgerly/internal/storage/postgres"
+	"github.com/kurisu1024/ledgerly/internal/storage/storagetest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -42,6 +43,13 @@ func multiEventChain(tenantID uuid.UUID, n int) audit.EventChain {
 		chain = audit.AppendEvent(chain, e)
 	}
 	return chain
+}
+
+// The rules of storage.Storage are in package storagetest. Each case gets its
+// own schema from newTestPool, and is skipped without LEDGERLY_TEST_DSN. The
+// tests below this one are true for Postgres only.
+func TestStorage(t *testing.T) {
+	storagetest.RunStorage(t, func(t *testing.T) storage.Storage { return postgres.New(newTestPool(t)) })
 }
 
 func TestWriteFetchBlockRoundTrip(t *testing.T) {

@@ -8,11 +8,18 @@ import (
 	"github.com/kurisu1024/ledgerly/internal/audit"
 	"github.com/kurisu1024/ledgerly/internal/storage"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
+	"github.com/kurisu1024/ledgerly/internal/storage/storagetest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 var pass = "\u2705"
+
+// The rules of storage.Storage are in package storagetest. A test that is
+// true for the memory backend only goes below this one.
+func TestStorage(t *testing.T) {
+	storagetest.RunStorage(t, func(*testing.T) storage.Storage { return memory.New() })
+}
 
 func TestWriteAndFetchBlock(t *testing.T) {
 	t.Log("\tGiven an in-memory storage")
