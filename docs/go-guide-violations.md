@@ -2,7 +2,7 @@
 
 This file lists where ledgerly's Go code departs from [go-guide.md](go-guide.md). It is the work list for bringing the old code in line. Each group is sized to become one issue and one pull request.
 
-Measured on 2026-12-28 at commit `bb1c872`. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
+Measured on 2026-12-28 at commit `bb1c872`. The counts in groups 2 and 3, the TS-E02 and TS-L14 counts, and the Tiger table and totals were measured again on 2026-12-29, after the tests moved to external packages. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
 
 **Limits for every conversion:** no hashed field, hash order or tenant check changes. Behaviour stays the same, and the tests that pass before the change pass after it.
 
@@ -10,33 +10,20 @@ Measured on 2026-12-28 at commit `bb1c872`. Counts cover both modules unless a r
 
 A later group is easier when an earlier one is done.
 
-1. Tests: groups 1 to 4. Tests through the public API make every later change safe to check.
+1. Tests: groups 2 to 4. Tests through the public API make every later change safe to check.
 2. Construction and dependencies: groups 5 to 9.
 3. Errors: groups 10 and 11.
 4. Documentation: group 13.
 
 ## Tests
 
-### 1. Test files in the package under test (guide 8.3)
-
-17 of 38 test files declare the package they test.
-
-| Where | Files |
-|---|---|
-| `sdk/go` | 9: `counter_test.go`, `coverage_extra_test.go`, `delivery_test.go`, `handler_test.go`, `matcher_conformance_test.go`, `poller_test.go`, `record_test.go`, `seq_test.go`, `transport_test.go` |
-| `internal/cli` | 6: `events_post_test.go`, `export_test.go`, `root_test.go`, `testhelpers_test.go`, `token_test.go`, `verify_test.go` |
-| `api/http` | 1: `subject_internal_test.go` |
-| `internal/storage/postgres` | 1: `lockkeys_internal_test.go` |
-
-`internal/cli/export_test.go` tests the export command. Section 8.3 of the guide gives that file name another meaning, so the file needs a new name.
-
 ### 2. Assertions written by hand (guide 8.4)
 
-No test uses testify. There are 597 calls to `t.Errorf`, `t.Fatalf`, `t.Fatal` or `t.Error` across the 38 test files. testify is already in the root `go.mod` as an indirect dependency. `sdk/go` has no dependencies today and gains this one for tests only.
+No test uses testify. There are 606 calls to `t.Errorf`, `t.Fatalf`, `t.Fatal` or `t.Error` across the 43 `_test.go` files of both modules. 37 of those files hold a test function. The other six are two files of shared helpers and the four `export_test.go` files. testify is already in the root `go.mod` as an indirect dependency. `sdk/go` has no dependencies today and gains this one for tests only.
 
 ### 3. Test names and grouping (guide 8.5)
 
-126 of 168 test functions have an underscore in their name, such as `TestFetchBlock_OtherTenant_NotFound` (`internal/storage/postgres/postgres_test.go:85`). Only 10 calls to `t.Run` exist.
+126 of 171 test functions have an underscore in their name, such as `TestFetchBlock_OtherTenant_NotFound` (`internal/storage/postgres/postgres_test.go:85`). Only 10 calls to `t.Run` exist.
 
 ### 4. No shared storage suite (guide 8.6)
 
@@ -76,7 +63,7 @@ Seven direct calls to `time.Now()` outside tests.
 | `api/http/logger.go:39` | Request duration |
 | `sdk/go/handler.go:221`, `sdk/go/handler.go:432`, `sdk/go/handler.go:457` | Start time, `OccurredAt` and log records in the SDK |
 
-Tiger also reports 4 places where a call runs for each entry of a map in an order that changes from run to run (TS-T02), for example `internal/audit/worker.go:138`.
+Tiger also reports 5 places where a call runs for each entry of a map in an order that changes from run to run (TS-T02), for example `internal/audit/worker.go:138`.
 
 ### 9. Goroutines (guide 6.1, 6.2)
 
@@ -95,7 +82,7 @@ Six bare `go` statements outside tests, and no package has a leak check.
 
 ### 10. Error wraps (guide 5.1, 5.2)
 
-155 calls to `fmt.Errorf` outside tests. Four use the `during X(): %w` form. Tiger reports 27 places that add text to an error from ledgerly's own module (TS-E09), for example `api/http/rules.go:271`. It also reports 72 places that drop an error with `_` (TS-E02), most of them in tests.
+155 calls to `fmt.Errorf` outside tests. Four use the `during X(): %w` form. Tiger reports 27 places that add text to an error from ledgerly's own module (TS-E09), for example `api/http/rules.go:271`. It also reports 75 places that drop an error with `_` (TS-E02), most of them in tests.
 
 ### 11. Client errors (guide 5.3)
 
@@ -105,23 +92,24 @@ Six bare `go` statements outside tests, and no package has a leak check.
 
 ### 13. No `doc.go`, and comments that repeat the code (guide 7.1, 7.2, 7.3)
 
-No package has a `doc.go`. The 42 production files hold 968 comment lines. Tiger's comment rule (TS-L14) reports 363 of them. The guide does not adopt that rule, so this number is a guide to where to look and not a target.
+No package has a `doc.go`. The 42 production files hold 968 comment lines. Tiger's comment rule (TS-L14) reports 370 of them. The guide does not adopt that rule, so this number is a guide to where to look and not a target.
 
 The warning about hash order has no test that fails when the order changes. Section 7.3 of the guide asks for that test before any comment about it is moved.
 
 ## Tiger findings the guide does not cover
 
-Tiger is advice. These findings map to no rule in the guide, and they are listed so that the count adds up.
+Tiger is advice. No group in this list covers these findings, unless a row says so. The totals after the table also include the Tiger findings behind groups 8, 9, 10 and 13.
 
 | Rule | Root | SDK | What it reports |
 |---|---|---|---|
 | TS-N07 | 28 | 9 | Two adjacent parameters share a type, so a caller can swap them |
-| TS-S02, TS-V01 | 16 | 12 | A loop with no bound that Tiger can prove |
-| TS-E06 | 7 | 3 | A function with three or more results |
-| TS-C05 | 5 | 2 | A channel operation outside a `select`, which shutdown cannot interrupt |
-| TS-S18 | 4 | 0 | A direct `panic` in a test helper |
-| TS-D06, TS-D07 | 5 | 1 | A skipped test |
+| TS-S02, TS-V01 | 11 | 7 | A loop with no bound that Tiger can prove |
+| TS-E06 | 6 | 4 | A function with three or more results, or with a second result that is not an error or a bool |
+| TS-C05 | 6 | 2 | A channel operation outside a `select`, which shutdown cannot interrupt |
+| TS-S18 | 4 | 0 | A direct `panic`. Two are in test helpers, and two are the ones in group 5 |
+| TS-D06, TS-D07 | 5 | 1 | A skipped test, or a kind of finding with no row in `tiger.budget.yaml` |
 | TS-L05 | 2 | 0 | A constructor declared before its type |
-| Others | 0 | 9 | TS-T10, TS-N08, TS-S23, TS-S06, TS-S01, TS-C12, one to three each |
+| TS-T12 | 3 | 1 | A test file in the package it tests. All four are the `export_test.go` files, which guide 8.3 asks for |
+| Others | 0 | 10 | TS-T10, TS-N08, TS-S23, TS-S06, TS-S01, TS-C12, one to three each |
 
-Totals from `tiger check ./...`: 362 in the root module and 226 in `sdk/go`.
+Totals from `tiger check ./...`: 368 in the root module and 219 in `sdk/go`.

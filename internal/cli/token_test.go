@@ -1,4 +1,4 @@
-package cli
+package cli_test
 
 import (
 	"bytes"
@@ -9,11 +9,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kurisu1024/ledgerly/internal/cli"
 )
 
-func execToken(t *testing.T, deps Deps, args ...string) (stdout, stderr string, err error) {
+func execToken(t *testing.T, deps cli.Deps, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
-	root := NewRootCmd(deps)
+	root := cli.NewRootCmd(deps)
 	root.SetArgs(append([]string{"token"}, args...))
 
 	var out, errOut bytes.Buffer
@@ -32,7 +33,7 @@ func TestTokenCommand(t *testing.T) {
 	now := time.Date(2026, 7, 3, 12, 0, 0, 0, time.UTC)
 	tenantID := uuid.New().String()
 
-	stdout, _, err := execToken(t, Deps{Now: fixedNow(now)}, "--tenant-id", tenantID, "--ttl", "2h")
+	stdout, _, err := execToken(t, cli.Deps{Now: fixedNow(now)}, "--tenant-id", tenantID, "--ttl", "2h")
 	if err != nil {
 		t.Fatalf("token command returned error: %v", err)
 	}
@@ -90,7 +91,7 @@ func TestTokenCommand(t *testing.T) {
 }
 
 func TestTokenCommandRejectsExcessiveTTL(t *testing.T) {
-	_, stderr, err := execToken(t, Deps{Now: fixedNow(time.Now())}, "--ttl", "25h")
+	_, stderr, err := execToken(t, cli.Deps{Now: fixedNow(time.Now())}, "--ttl", "25h")
 	if err == nil {
 		t.Fatalf("expected --ttl 25h to be rejected")
 	}

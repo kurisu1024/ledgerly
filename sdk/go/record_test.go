@@ -1,20 +1,22 @@
-package ledgerly
+package ledgerly_test
 
 import (
 	"log/slog"
 	"testing"
 	"time"
+
+	ledgerly "github.com/kurisu1024/ledgerly/sdk/go"
 )
 
 // flattenVia flattens r as h's capture path would, exposing how a derived
 // handler's bound groups/attrs route into the captured record.
-func flattenVia(t *testing.T, h slog.Handler, r slog.Record) capturedRecord {
+func flattenVia(t *testing.T, h slog.Handler, r slog.Record) ledgerly.CapturedRecord {
 	t.Helper()
-	hh, ok := h.(*Handler)
+	hh, ok := h.(*ledgerly.Handler)
 	if !ok {
 		t.Fatalf("expected a *Handler, got %T", h)
 	}
-	return flattenForHandler(r, hh.groups, hh.attrs)
+	return ledgerly.FlattenForHandler(r, hh.Groups(), hh.Attrs())
 }
 
 func TestWithGroup_BoundAttrsRouteToReservedGroups(t *testing.T) {
@@ -28,11 +30,11 @@ func TestWithGroup_BoundAttrsRouteToReservedGroups(t *testing.T) {
 
 	cases := []struct {
 		group string
-		get   func(capturedRecord) map[string]string
+		get   func(ledgerly.CapturedRecord) map[string]string
 	}{
-		{actorGroup, func(cr capturedRecord) map[string]string { return cr.Actor }},
-		{resourceGroup, func(cr capturedRecord) map[string]string { return cr.Resource }},
-		{metadataGroup, func(cr capturedRecord) map[string]string { return cr.Metadata }},
+		{ledgerly.ActorGroup, func(cr ledgerly.CapturedRecord) map[string]string { return cr.Actor }},
+		{ledgerly.ResourceGroup, func(cr ledgerly.CapturedRecord) map[string]string { return cr.Resource }},
+		{ledgerly.MetadataGroup, func(cr ledgerly.CapturedRecord) map[string]string { return cr.Metadata }},
 	}
 	for _, c := range cases {
 		derived := base.WithGroup(c.group).WithAttrs([]slog.Attr{slog.String("id", "x")})
@@ -64,7 +66,7 @@ func TestWithGroup_RecordAttrsFlattenLikeBoundAttrs(t *testing.T) {
 	// Record attrs on a WithGroup("resource") handler must route the same
 	// way bound attrs do — into Resource — keeping the two paths identical.
 	base := newTestHandler(t, newSpyHandler(true))
-	derived := base.WithGroup(resourceGroup)
+	derived := base.WithGroup(ledgerly.ResourceGroup)
 
 	r := slog.NewRecord(time.Now(), slog.LevelWarn, "delete", 0)
 	r.Add("id", "proj-9")
@@ -77,18 +79,18 @@ func TestWithGroup_RecordAttrsFlattenLikeBoundAttrs(t *testing.T) {
 
 func TestApplyReservedStamps_PresentAndNotOverridableByUserAttrs(t *testing.T) {
 	spoofed := map[string]string{
-		MetaInstanceID: "attacker-supplied-instance",
-		MetaSeq:        "999999",
-		"other":        "kept-as-is",
+		ledgerly.MetaInstanceID: "attacker-supplied-instance",
+		ledgerly.MetaSeq:        "999999",
+		"other":                 "kept-as-is",
 	}
 
-	got := applyReservedStamps(spoofed, "real-instance-id", 42)
+	got := ledgerly.ApplyReservedStamps(spoofed, "real-instance-id", 42)
 
-	if got[MetaInstanceID] != "real-instance-id" {
-		t.Fatalf("expected %s to be overwritten to %q, got %q", MetaInstanceID, "real-instance-id", got[MetaInstanceID])
+	if got[ledgerly.MetaInstanceID] != "real-instance-id" {
+		t.Fatalf("expected %s to be overwritten to %q, got %q", ledgerly.MetaInstanceID, "real-instance-id", got[ledgerly.MetaInstanceID])
 	}
-	if got[MetaSeq] != "42" {
-		t.Fatalf("expected %s to be overwritten to %q, got %q", MetaSeq, "42", got[MetaSeq])
+	if got[ledgerly.MetaSeq] != "42" {
+		t.Fatalf("expected %s to be overwritten to %q, got %q", ledgerly.MetaSeq, "42", got[ledgerly.MetaSeq])
 	}
 	if got["other"] != "kept-as-is" {
 		t.Fatalf("expected non-reserved metadata to survive stamping, got %q", got["other"])
@@ -96,12 +98,12 @@ func TestApplyReservedStamps_PresentAndNotOverridableByUserAttrs(t *testing.T) {
 }
 
 func TestApplyReservedStamps_PresentOnNilMetadata(t *testing.T) {
-	got := applyReservedStamps(nil, "instance-a", 1)
+	got := ledgerly.ApplyReservedStamps(nil, "instance-a", 1)
 
-	if got[MetaInstanceID] != "instance-a" {
-		t.Fatalf("expected %s to be set even when starting from nil metadata, got %q", MetaInstanceID, got[MetaInstanceID])
+	if got[ledgerly.MetaInstanceID] != "instance-a" {
+		t.Fatalf("expected %s to be set even when starting from nil metadata, got %q", ledgerly.MetaInstanceID, got[ledgerly.MetaInstanceID])
 	}
-	if got[MetaSeq] != "1" {
-		t.Fatalf("expected %s to be set even when starting from nil metadata, got %q", MetaSeq, got[MetaSeq])
+	if got[ledgerly.MetaSeq] != "1" {
+		t.Fatalf("expected %s to be set even when starting from nil metadata, got %q", ledgerly.MetaSeq, got[ledgerly.MetaSeq])
 	}
 }

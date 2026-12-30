@@ -1,8 +1,10 @@
-package cli
+package cli_test
 
 import (
 	"bytes"
 	"testing"
+
+	"github.com/kurisu1024/ledgerly/internal/cli"
 )
 
 func TestConnectionServerURLPrecedence(t *testing.T) {
@@ -19,9 +21,8 @@ func TestConnectionServerURLPrecedence(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv(EnvServerURL, tt.env)
-			c := &connection{serverURLFlag: tt.flag}
-			if got := c.serverURL(); got != tt.want {
+			t.Setenv(cli.EnvServerURL, tt.env)
+			if got := cli.ServerURLFromFlag(tt.flag); got != tt.want {
 				t.Fatalf("serverURL() = %q, want %q", got, tt.want)
 			}
 		})
@@ -42,9 +43,8 @@ func TestConnectionTokenPrecedence(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv(EnvToken, tt.env)
-			c := &connection{tokenFlag: tt.flag}
-			if got := c.token(); got != tt.want {
+			t.Setenv(cli.EnvToken, tt.env)
+			if got := cli.TokenFromFlag(tt.flag); got != tt.want {
 				t.Fatalf("token() = %q, want %q", got, tt.want)
 			}
 		})
@@ -52,7 +52,7 @@ func TestConnectionTokenPrecedence(t *testing.T) {
 }
 
 func TestRootCmdUnknownCommand(t *testing.T) {
-	root := NewRootCmd(DefaultDeps())
+	root := cli.NewRootCmd(cli.DefaultDeps())
 	root.SetArgs([]string{"bogus-command"})
 
 	var out, errOut bytes.Buffer
@@ -65,7 +65,7 @@ func TestRootCmdUnknownCommand(t *testing.T) {
 }
 
 func TestRootCmdRegistersSubcommands(t *testing.T) {
-	root := NewRootCmd(DefaultDeps())
+	root := cli.NewRootCmd(cli.DefaultDeps())
 	want := []string{"token", "events", "export", "verify"}
 
 	for _, name := range want {

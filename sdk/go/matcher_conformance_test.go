@@ -1,4 +1,4 @@
-package ledgerly
+package ledgerly_test
 
 // Conformance suite (deep-plan D4): sdk/conformance/*.json IS the matcher
 // spec, shared with every future language SDK. This test does not encode
@@ -12,14 +12,16 @@ import (
 	"reflect"
 	"sort"
 	"testing"
+
+	ledgerly "github.com/kurisu1024/ledgerly/sdk/go"
 )
 
 type matcherCase struct {
-	Name           string     `json:"name"`
-	Rules          []Rule     `json:"rules"`
-	Input          MatchInput `json:"input"`
-	Matched        bool       `json:"matched"`
-	MatchedRuleIDs []string   `json:"matched-rule-ids"`
+	Name           string              `json:"name"`
+	Rules          []ledgerly.Rule     `json:"rules"`
+	Input          ledgerly.MatchInput `json:"input"`
+	Matched        bool                `json:"matched"`
+	MatchedRuleIDs []string            `json:"matched-rule-ids"`
 }
 
 func loadMatcherCases(t *testing.T) []matcherCase {
@@ -43,7 +45,7 @@ func loadMatcherCases(t *testing.T) []matcherCase {
 func TestMatch_ConformanceSuite(t *testing.T) {
 	for _, c := range loadMatcherCases(t) {
 		t.Run(c.Name, func(t *testing.T) {
-			matched, ids := Match(c.Rules, c.Input)
+			matched, ids := ledgerly.Match(c.Rules, c.Input)
 
 			if matched != c.Matched {
 				t.Fatalf("matched: want %v, got %v", c.Matched, matched)

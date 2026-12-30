@@ -1,4 +1,4 @@
-package ledgerly
+package ledgerly_test
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	ledgerly "github.com/kurisu1024/ledgerly/sdk/go"
 )
 
 // spyHandler is a minimal slog.Handler that records every record it
@@ -49,16 +51,16 @@ func (s *spyHandler) recordCount() int {
 	return len(s.records)
 }
 
-func fallbackRules() []Rule {
-	return []Rule{
-		{SchemaVersion: SchemaVersion, EventType: "project.delete", LevelAtLeast: "debug"},
+func fallbackRules() []ledgerly.Rule {
+	return []ledgerly.Rule{
+		{SchemaVersion: ledgerly.SchemaVersion, EventType: "project.delete", LevelAtLeast: "debug"},
 	}
 }
 
-func newTestHandler(t *testing.T, next slog.Handler, opts ...Option) *Handler {
+func newTestHandler(t *testing.T, next slog.Handler, opts ...ledgerly.Option) *ledgerly.Handler {
 	t.Helper()
-	allOpts := append([]Option{WithBufferDir(t.TempDir())}, opts...)
-	h, err := NewHandler(fallbackRules(), next, allOpts...)
+	allOpts := append([]ledgerly.Option{ledgerly.WithBufferDir(t.TempDir())}, opts...)
+	h, err := ledgerly.NewHandler(fallbackRules(), next, allOpts...)
 	if err != nil {
 		t.Fatalf("NewHandler: %v", err)
 	}
@@ -66,21 +68,21 @@ func newTestHandler(t *testing.T, next slog.Handler, opts ...Option) *Handler {
 }
 
 func TestNewHandler_ErrorsOnEmptyFallback(t *testing.T) {
-	_, err := NewHandler(nil, newSpyHandler(true), WithBufferDir(t.TempDir()))
+	_, err := ledgerly.NewHandler(nil, newSpyHandler(true), ledgerly.WithBufferDir(t.TempDir()))
 	if err == nil {
 		t.Fatal("expected an error for an empty fallback rule-set, got nil")
 	}
 }
 
 func TestNewHandler_ErrorsOnMissingBufferDir(t *testing.T) {
-	_, err := NewHandler(fallbackRules(), newSpyHandler(true))
+	_, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true))
 	if err == nil {
 		t.Fatal("expected an error when WithBufferDir is not supplied, got nil")
 	}
 }
 
 func TestNewHandler_ErrorsOnNilNext(t *testing.T) {
-	_, err := NewHandler(fallbackRules(), nil, WithBufferDir(t.TempDir()))
+	_, err := ledgerly.NewHandler(fallbackRules(), nil, ledgerly.WithBufferDir(t.TempDir()))
 	if err == nil {
 		t.Fatal("expected an error for a nil next handler, got nil")
 	}
@@ -119,7 +121,7 @@ func TestHandler_Tee_SkipsRecordsNextDisabled_CaptureStillDelivers(t *testing.T)
 	defer server.Close()
 
 	next := &minLevelSpyHandler{spyHandler: newSpyHandler(true), min: slog.LevelInfo}
-	h := newTestHandler(t, next, WithEventsURL(server.URL+"/v1/events"))
+	h := newTestHandler(t, next, ledgerly.WithEventsURL(server.URL+"/v1/events"))
 	logger := slog.New(h)
 
 	logger.Debug("delete", "event-type", "project.delete")
@@ -164,12 +166,12 @@ func TestHandler_SelfSuppression_InternalLogNeverReachesCapture(t *testing.T) {
 	spy := newSpyHandler(true)
 	h := newTestHandler(t, spy)
 
-	h.logInternal(context.Background(), slog.LevelInfo, "sdk internal diagnostic")
+	h.LogInternal(context.Background(), slog.LevelInfo, "sdk internal diagnostic")
 
 	if got := spy.recordCount(); got != 1 {
 		t.Fatalf("expected the internal diagnostic to still reach next (guard #1 bypasses Handle, not next), got %d records", got)
 	}
-	if attempts := h.captureAttempts(); attempts != 0 {
+	if attempts := h.CaptureAttempts(); attempts != 0 {
 		t.Fatalf("expected logInternal to bypass the capture pipeline entirely, got %d capture attempts", attempts)
 	}
 }
@@ -182,16 +184,16 @@ func TestHandler_UserInternalAttr_HasNoSuppressionSemantics(t *testing.T) {
 	defer server.Close()
 
 	spy := newSpyHandler(true)
-	h := newTestHandler(t, spy, WithEventsURL(server.URL+"/v1/events"))
+	h := newTestHandler(t, spy, ledgerly.WithEventsURL(server.URL+"/v1/events"))
 
 	logger := slog.New(h)
-	logger.Info("evasion attempt", "event-type", "project.delete", internalAttr, true)
+	logger.Info("evasion attempt", "event-type", "project.delete", ledgerly.InternalAttr, true)
 
-	if attempts := h.captureAttempts(); attempts != 1 {
-		t.Fatalf("expected a user record carrying %q to reach the capture pipeline like any other, got %d capture attempts", internalAttr, attempts)
+	if attempts := h.CaptureAttempts(); attempts != 1 {
+		t.Fatalf("expected a user record carrying %q to reach the capture pipeline like any other, got %d capture attempts", ledgerly.InternalAttr, attempts)
 	}
 	if !waitFor(t, time.Second, func() bool { return server.acceptedCount() >= 1 }) {
-		t.Fatalf("expected the record carrying %q to be captured and delivered normally, got none", internalAttr)
+		t.Fatalf("expected the record carrying %q to be captured and delivered normally, got none", ledgerly.InternalAttr)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -211,15 +213,15 @@ func TestHandler_InternalDiagnostics_NeverEnterCaptureEvenWithMatchingRules(t *t
 	events := newCountingEventsServer(0)
 	defer events.Close()
 
-	fallback := []Rule{
-		{SchemaVersion: SchemaVersion, EventType: ActionSDKStarted},
-		{SchemaVersion: SchemaVersion, EventType: ActionSDKRulesActivated},
+	fallback := []ledgerly.Rule{
+		{SchemaVersion: ledgerly.SchemaVersion, EventType: ledgerly.ActionSDKStarted},
+		{SchemaVersion: ledgerly.SchemaVersion, EventType: ledgerly.ActionSDKRulesActivated},
 	}
 	spy := newSpyHandler(true)
-	h, err := NewHandler(fallback, spy,
-		WithBufferDir(t.TempDir()),
-		WithEventsURL(events.URL+"/v1/events"),
-		WithRulesURL(rules.URL+"/v1/rules"),
+	h, err := ledgerly.NewHandler(fallback, spy,
+		ledgerly.WithBufferDir(t.TempDir()),
+		ledgerly.WithEventsURL(events.URL+"/v1/events"),
+		ledgerly.WithRulesURL(rules.URL+"/v1/rules"),
 	)
 	if err != nil {
 		t.Fatalf("NewHandler: %v", err)
@@ -233,7 +235,7 @@ func TestHandler_InternalDiagnostics_NeverEnterCaptureEvenWithMatchingRules(t *t
 		t.Fatalf("Close: %v", err)
 	}
 
-	if attempts := h.captureAttempts(); attempts != 0 {
+	if attempts := h.CaptureAttempts(); attempts != 0 {
 		t.Fatalf("expected internal diagnostics to bypass Handle entirely (no recursion path), got %d capture attempts", attempts)
 	}
 	if got := events.acceptedCount(); got != 2 {
@@ -245,13 +247,13 @@ func TestHandler_WithAttrs_VisibleOnNext(t *testing.T) {
 	spy := newSpyHandler(true)
 	h := newTestHandler(t, spy)
 
-	derived, ok := h.WithAttrs([]slog.Attr{slog.String("component", "billing")}).(*Handler)
+	derived, ok := h.WithAttrs([]slog.Attr{slog.String("component", "billing")}).(*ledgerly.Handler)
 	if !ok {
 		t.Fatalf("expected WithAttrs to return a *Handler, got %T", derived)
 	}
-	derivedSpy, ok := derived.next.(*spyHandler)
+	derivedSpy, ok := derived.Next().(*spyHandler)
 	if !ok {
-		t.Fatalf("expected the derived handler's next to be a *spyHandler, got %T", derived.next)
+		t.Fatalf("expected the derived handler's next to be a *spyHandler, got %T", derived.Next())
 	}
 
 	logger := slog.New(derived)
@@ -266,13 +268,13 @@ func TestHandler_WithGroup_VisibleOnNext(t *testing.T) {
 	spy := newSpyHandler(true)
 	h := newTestHandler(t, spy)
 
-	derived, ok := h.WithGroup("billing").(*Handler)
+	derived, ok := h.WithGroup("billing").(*ledgerly.Handler)
 	if !ok {
 		t.Fatalf("expected WithGroup to return a *Handler, got %T", derived)
 	}
-	derivedSpy, ok := derived.next.(*spyHandler)
+	derivedSpy, ok := derived.Next().(*spyHandler)
 	if !ok {
-		t.Fatalf("expected the derived handler's next to be a *spyHandler, got %T", derived.next)
+		t.Fatalf("expected the derived handler's next to be a *spyHandler, got %T", derived.Next())
 	}
 
 	logger := slog.New(derived)

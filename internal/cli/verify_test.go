@@ -1,4 +1,4 @@
-package cli
+package cli_test
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kurisu1024/ledgerly/api/events"
 	"github.com/kurisu1024/ledgerly/internal/audit"
+	"github.com/kurisu1024/ledgerly/internal/cli"
 )
 
 var verifyActor = map[string]string{"id": "user_1", "type": "user"}
@@ -37,7 +38,7 @@ func buildVerifyChainDTOs(n int, tenantID uuid.UUID) []events.Event {
 
 func execVerifyCmd(t *testing.T, args []string, stdin []byte) (stdout, stderr string, exitCode int) {
 	t.Helper()
-	root := NewRootCmd(DefaultDeps())
+	root := cli.NewRootCmd(cli.DefaultDeps())
 	root.SetArgs(append([]string{"verify"}, args...))
 
 	var out, errOut bytes.Buffer
@@ -47,7 +48,7 @@ func execVerifyCmd(t *testing.T, args []string, stdin []byte) (stdout, stderr st
 		root.SetIn(bytes.NewReader(stdin))
 	}
 
-	exitCode = Run(root)
+	exitCode = cli.Run(root)
 	return out.String(), errOut.String(), exitCode
 }
 
@@ -77,7 +78,7 @@ func TestVerifyInterleavedMultiChainGroupsCorrectly(t *testing.T) {
 		t.Fatalf("expected exit 0 when both interleaved chains verify, got %d (stdout: %s, stderr: %s)", code, stdout, stderr)
 	}
 
-	var results []ChainVerifyResult
+	var results []cli.ChainVerifyResult
 	if err := json.Unmarshal([]byte(stdout), &results); err != nil {
 		t.Fatalf("failed to unmarshal -o json output: %v\noutput: %s", err, stdout)
 	}
@@ -177,14 +178,14 @@ func TestVerifyFailedTableRowNamesTheCall(t *testing.T) {
 		t.Fatalf("marshal events: %v", err)
 	}
 
-	root := NewRootCmd(DefaultDeps())
+	root := cli.NewRootCmd(cli.DefaultDeps())
 	root.SetArgs([]string{"verify"})
 	root.SetIn(bytes.NewReader(payload))
 	root.SetOut(failingStdout{})
 	var stderr bytes.Buffer
 	root.SetErr(&stderr)
 
-	if code := Run(root); code != 2 {
+	if code := cli.Run(root); code != 2 {
 		t.Errorf("exit code = %d, want 2", code)
 	}
 	if want := "during fmt.Fprintf(): stdout is gone"; !strings.Contains(stderr.String(), want) {

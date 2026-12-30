@@ -1,4 +1,4 @@
-package ledgerly
+package ledgerly_test
 
 import (
 	"context"
@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	ledgerly "github.com/kurisu1024/ledgerly/sdk/go"
 )
 
 // countingEventsServer records every POST /v1/events it receives and
@@ -78,7 +80,7 @@ func TestDelivery_MatchedEvent_ReachesServerAs202(t *testing.T) {
 	server := newCountingEventsServer(0)
 	defer server.Close()
 
-	h := newTestHandler(t, newSpyHandler(true), WithEventsURL(server.URL+"/v1/events"))
+	h := newTestHandler(t, newSpyHandler(true), ledgerly.WithEventsURL(server.URL+"/v1/events"))
 	logger := slog.New(h)
 	logger.Info("delete", "event-type", "project.delete")
 
@@ -97,7 +99,7 @@ func TestDelivery_Close_DrainsQueueAndLeavesBufferEmpty(t *testing.T) {
 	server := newCountingEventsServer(0)
 	defer server.Close()
 
-	h := newTestHandler(t, newSpyHandler(true), WithEventsURL(server.URL+"/v1/events"))
+	h := newTestHandler(t, newSpyHandler(true), ledgerly.WithEventsURL(server.URL+"/v1/events"))
 	logger := slog.New(h)
 	logger.Info("delete", "event-type", "project.delete")
 
@@ -107,7 +109,7 @@ func TestDelivery_Close_DrainsQueueAndLeavesBufferEmpty(t *testing.T) {
 		t.Fatalf("expected Close to drain the queue and return no error, got %v", err)
 	}
 
-	empty, err := h.shared.buf.isEmpty()
+	empty, err := h.BufferIsEmpty()
 	if err != nil {
 		t.Fatalf("buf.isEmpty: %v", err)
 	}
@@ -123,7 +125,7 @@ func TestDelivery_SpillOnOutage_ThenOrderedReplay(t *testing.T) {
 	server := newCountingEventsServer(2)
 	defer server.Close()
 
-	h := newTestHandler(t, newSpyHandler(true), WithEventsURL(server.URL+"/v1/events"), WithBackoff(10*time.Millisecond, 50*time.Millisecond))
+	h := newTestHandler(t, newSpyHandler(true), ledgerly.WithEventsURL(server.URL+"/v1/events"), ledgerly.WithBackoff(10*time.Millisecond, 50*time.Millisecond))
 	logger := slog.New(h)
 	logger.Info("first", "event-type", "project.delete", "marker", "1")
 	logger.Info("second", "event-type", "project.delete", "marker", "2")
@@ -142,7 +144,7 @@ func TestDelivery_RestartReplay_PreservesOriginalStamps(t *testing.T) {
 	dead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
-	first, err := NewHandler(fallbackRules(), newSpyHandler(true), WithBufferDir(bufferDir), WithEventsURL(dead.URL+"/v1/events"))
+	first, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true), ledgerly.WithBufferDir(bufferDir), ledgerly.WithEventsURL(dead.URL+"/v1/events"))
 	if err != nil {
 		t.Fatalf("NewHandler (first instance): %v", err)
 	}
@@ -158,7 +160,7 @@ func TestDelivery_RestartReplay_PreservesOriginalStamps(t *testing.T) {
 	live := newCountingEventsServer(0)
 	defer live.Close()
 
-	second, err := NewHandler(fallbackRules(), newSpyHandler(true), WithBufferDir(bufferDir), WithEventsURL(live.URL+"/v1/events"))
+	second, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true), ledgerly.WithBufferDir(bufferDir), ledgerly.WithEventsURL(live.URL+"/v1/events"))
 	if err != nil {
 		t.Fatalf("NewHandler (second instance): %v", err)
 	}
@@ -183,11 +185,11 @@ func TestDelivery_CloseTimeout_SpillsUndeliveredRecordsForReplay(t *testing.T) {
 	}))
 	defer hang.Close()
 
-	h, err := NewHandler(fallbackRules(), newSpyHandler(true), WithBufferDir(bufferDir), WithEventsURL(hang.URL+"/v1/events"))
+	h, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true), ledgerly.WithBufferDir(bufferDir), ledgerly.WithEventsURL(hang.URL+"/v1/events"))
 	if err != nil {
 		t.Fatalf("NewHandler: %v", err)
 	}
-	instanceID := h.shared.instanceID
+	instanceID := h.InstanceID()
 
 	logger := slog.New(h)
 	const n = 5
@@ -206,11 +208,11 @@ func TestDelivery_CloseTimeout_SpillsUndeliveredRecordsForReplay(t *testing.T) {
 
 	// Reopen the buffer dir as a fresh instance would and assert every
 	// enqueued record is present for replay with original stamps intact.
-	b, err := openBuffer(bufferDir)
+	b, err := ledgerly.OpenBuffer(bufferDir)
 	if err != nil {
 		t.Fatalf("openBuffer after Close: %v", err)
 	}
-	records, err := b.replay()
+	records, err := b.Replay()
 	if err != nil {
 		t.Fatalf("replay: %v", err)
 	}
@@ -227,17 +229,17 @@ func TestDelivery_CloseTimeout_SpillsUndeliveredRecordsForReplay(t *testing.T) {
 		if err := json.Unmarshal(rec, &ev); err != nil {
 			t.Fatalf("decoding spilled record %q: %v", rec, err)
 		}
-		if ev.Metadata[MetaInstanceID] != instanceID {
-			t.Fatalf("expected the original %s stamp %q to survive spill, got %q", MetaInstanceID, instanceID, ev.Metadata[MetaInstanceID])
+		if ev.Metadata[ledgerly.MetaInstanceID] != instanceID {
+			t.Fatalf("expected the original %s stamp %q to survive spill, got %q", ledgerly.MetaInstanceID, instanceID, ev.Metadata[ledgerly.MetaInstanceID])
 		}
-		if ev.Metadata[MetaSeq] == "" {
-			t.Fatalf("expected an original %s stamp on the spilled record, metadata = %v", MetaSeq, ev.Metadata)
+		if ev.Metadata[ledgerly.MetaSeq] == "" {
+			t.Fatalf("expected an original %s stamp on the spilled record, metadata = %v", ledgerly.MetaSeq, ev.Metadata)
 		}
-		seqs[ev.Metadata[MetaSeq]] = true
+		seqs[ev.Metadata[ledgerly.MetaSeq]] = true
 		markers[ev.Metadata["marker"]] = true
 	}
 	if len(seqs) != n {
-		t.Fatalf("expected %d distinct original %s stamps, got %d", n, MetaSeq, len(seqs))
+		t.Fatalf("expected %d distinct original %s stamps, got %d", n, ledgerly.MetaSeq, len(seqs))
 	}
 	for i := 0; i < n; i++ {
 		if !markers[strconv.Itoa(i)] {
@@ -262,7 +264,7 @@ func TestBackoffDuration_DoublesAndCapsAtMax(t *testing.T) {
 		{10, 800 * time.Millisecond}, // far beyond max, stays capped
 	}
 	for _, c := range cases {
-		got := backoffDuration(c.attempt, base, max)
+		got := ledgerly.BackoffDuration(c.attempt, base, max)
 		if got != c.want {
 			t.Errorf("backoffDuration(%d, %s, %s) = %s, want %s", c.attempt, base, max, got, c.want)
 		}

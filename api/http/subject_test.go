@@ -1,10 +1,11 @@
-package http
+package http_test
 
-// Internal (white-box) test package: authMiddleware and getSubject are
-// unexported, and this is the one case that needs to reach them directly
-// rather than through the server's public HTTP surface.
+// authMiddleware and getSubject are private. This test reaches them through
+// export_test.go, because the public routes do not accept a handler from a
+// caller.
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"net/http"
@@ -14,20 +15,26 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	apihttp "github.com/kurisu1024/ledgerly/api/http"
+	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"go.uber.org/zap"
 )
 
 // TestAuthMiddleware_PropagatesSubject pins the ADR-0002 requirement that
 // the JWT's sub claim is available to handlers (rule-mutation audit events
-// need an actor). RED: authMiddleware does not stash subjectKey yet, so
-// getSubject always errors until GREEN.
+// need an actor).
 func TestAuthMiddleware_PropagatesSubject(t *testing.T) {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatalf("generating test key: %v", err)
 	}
 
-	tt := &T{jwtPublicKey: &key.PublicKey, logger: zap.NewNop()}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cfg := apihttp.DefaultConfig()
+	cfg.JWTPublicKey = &key.PublicKey
+	server := apihttp.New(ctx, memory.New(), memory.NewRules(), cfg, zap.NewNop())
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 	wantSubject := "user-42"
@@ -44,8 +51,8 @@ func TestAuthMiddleware_PropagatesSubject(t *testing.T) {
 
 	var gotSubject string
 	var subErr error
-	handler := tt.authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		gotSubject, subErr = getSubject(r.Context())
+	handler := server.AuthMiddleware(func(w http.ResponseWriter, r *http.Request) {
+		gotSubject, subErr = apihttp.GetSubject(r.Context())
 		w.WriteHeader(http.StatusOK)
 	})
 

@@ -1,4 +1,4 @@
-package cli
+package cli_test
 
 import (
 	"bytes"
@@ -10,11 +10,12 @@ import (
 	"testing"
 
 	"github.com/kurisu1024/ledgerly/api/events"
+	"github.com/kurisu1024/ledgerly/internal/cli"
 )
 
-func execEvents(t *testing.T, deps Deps, args ...string) (stdout, stderr string, err error) {
+func execEvents(t *testing.T, deps cli.Deps, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
-	root := NewRootCmd(deps)
+	root := cli.NewRootCmd(deps)
 	root.SetArgs(append([]string{"events"}, args...))
 
 	var out, errOut bytes.Buffer
@@ -54,7 +55,7 @@ func TestEventsPostSuccess(t *testing.T) {
 
 	payload, _ := json.Marshal(sampleEvent())
 
-	stdout, _, err := execEvents(t, Deps{HTTPClient: srv.Client()},
+	stdout, _, err := execEvents(t, cli.Deps{HTTPClient: srv.Client()},
 		"post", "--server-url", srv.URL, "--token", "test-token", "--file", writeTempFile(t, payload))
 	if err != nil {
 		t.Fatalf("events post returned error: %v", err)
@@ -88,7 +89,7 @@ func TestEventsPostFromStdin(t *testing.T) {
 
 	payload, _ := json.Marshal(sampleEvent())
 
-	root := NewRootCmd(Deps{HTTPClient: srv.Client()})
+	root := cli.NewRootCmd(cli.Deps{HTTPClient: srv.Client()})
 	root.SetArgs([]string{"events", "post", "--server-url", srv.URL, "--token", "test-token"})
 	root.SetIn(bytes.NewReader(payload))
 	var out, errOut bytes.Buffer
@@ -111,7 +112,7 @@ func TestEventsPostQueueFull(t *testing.T) {
 
 	payload, _ := json.Marshal(sampleEvent())
 
-	_, stderr, err := execEvents(t, Deps{HTTPClient: srv.Client()},
+	_, stderr, err := execEvents(t, cli.Deps{HTTPClient: srv.Client()},
 		"post", "--server-url", srv.URL, "--token", "test-token", "--file", writeTempFile(t, payload))
 	if err == nil {
 		t.Fatalf("expected non-zero exit when server returns 503")
@@ -130,7 +131,7 @@ func TestEventsPostMissingTokenErrorsBeforeHTTP(t *testing.T) {
 
 	payload, _ := json.Marshal(sampleEvent())
 
-	_, _, err := execEvents(t, Deps{HTTPClient: srv.Client()},
+	_, _, err := execEvents(t, cli.Deps{HTTPClient: srv.Client()},
 		"post", "--server-url", srv.URL, "--file", writeTempFile(t, payload))
 	if err == nil {
 		t.Fatalf("expected an error when no token is configured")
