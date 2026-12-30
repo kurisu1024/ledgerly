@@ -258,7 +258,8 @@ func TestExportEventsBlockIDOtherTenantEmpty(t *testing.T) {
 	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	tenantA, tenantB := uuid.New(), uuid.New()
 	blockA := writeChain(t, ctx, store, tenantA, asOfEventAt(tenantA, at, "project.create"))
-	// Tenant B holds a block of its own, so the store does not stop at an unknown tenant.
+	// The store treats a tenant with blocks and a tenant without any differently,
+	// so the export is tried as both.
 	writeChain(t, ctx, store, tenantB, asOfEventAt(tenantB, at, "project.create"))
 
 	export := func(tenantID uuid.UUID) []Event {
@@ -269,6 +270,7 @@ func TestExportEventsBlockIDOtherTenantEmpty(t *testing.T) {
 		return got
 	}
 
-	require.Len(t, export(tenantA), 1, "tenant A cannot export its own block, so the case below proves nothing")
-	assert.Empty(t, export(tenantB), "tenant B exported tenant A's block")
+	require.Len(t, export(tenantA), 1, "tenant A cannot export its own block, so the cases below prove nothing")
+	assert.Empty(t, export(tenantB), "tenant B, which holds a block of its own, exported tenant A's block")
+	assert.Empty(t, export(uuid.New()), "a tenant that holds no block exported tenant A's block")
 }
