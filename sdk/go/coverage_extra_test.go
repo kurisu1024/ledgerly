@@ -21,7 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestLevelName_BucketsAllLevels(t *testing.T) {
+func TestLevelNameBucketsAllLevels(t *testing.T) {
 	cases := []struct {
 		level slog.Level
 		want  string
@@ -39,7 +39,12 @@ func TestLevelName_BucketsAllLevels(t *testing.T) {
 	}
 }
 
-func TestFlattenForHandler_GroupsAndBoundAttrs(t *testing.T) {
+func TestFlattenForHandler(t *testing.T) {
+	t.Run("GroupsAndBoundAttrs", testFlattenForHandlerGroupsAndBoundAttrs)
+	t.Run("HandlerGroupPrefixesRecordAttrs", testFlattenForHandlerHandlerGroupPrefixesRecordAttrs)
+}
+
+func testFlattenForHandlerGroupsAndBoundAttrs(t *testing.T) {
 	r := slog.NewRecord(time.Now(), slog.LevelWarn, "delete", 0)
 	r.Add(
 		"event-type", "project.delete",
@@ -67,7 +72,7 @@ func TestFlattenForHandler_GroupsAndBoundAttrs(t *testing.T) {
 	require.Equal(t, "proj-1", in.Fields["resource.id"], "matchInput fields = %v", in.Fields)
 }
 
-func TestFlattenForHandler_HandlerGroupPrefixesRecordAttrs(t *testing.T) {
+func testFlattenForHandlerHandlerGroupPrefixesRecordAttrs(t *testing.T) {
 	r := slog.NewRecord(time.Now(), slog.LevelInfo, "grouped", 0)
 	r.Add("amount", 100)
 
@@ -77,14 +82,14 @@ func TestFlattenForHandler_HandlerGroupPrefixesRecordAttrs(t *testing.T) {
 		"expected record attrs to flatten under the handler's group path, got %v", cr.Fields)
 }
 
-func TestWithAttrsAndWithGroup_EmptyInputsReturnSameHandler(t *testing.T) {
+func TestWithAttrsAndWithGroupEmptyInputsReturnSameHandler(t *testing.T) {
 	h := newTestHandler(t, newSpyHandler(true))
 
 	require.Same(t, h, h.WithAttrs(nil), "expected WithAttrs(nil) to return the same handler")
 	require.Same(t, h, h.WithGroup(""), "expected WithGroup(\"\") to return the same handler")
 }
 
-func TestDelivery_OptionsPlumbing_APIKeyClientAndBody(t *testing.T) {
+func TestDeliveryOptionsPlumbingAPIKeyClientAndBody(t *testing.T) {
 	type seen struct {
 		auth string
 		body []byte
@@ -182,7 +187,14 @@ func deliverAndDecodeMetadata(t *testing.T, logIt func(*slog.Logger)) map[string
 	return ev.Metadata
 }
 
-func TestReservedStamps_SpoofInsideMetadataGroup_Overwritten(t *testing.T) {
+func TestReservedStamps(t *testing.T) {
+	t.Run("SpoofInsideMetadataGroupOverwritten", testReservedStampsSpoofInsideMetadataGroupOverwritten)
+	t.Run("SpoofViaBoundLoggerWithOverwritten", testReservedStampsSpoofViaBoundLoggerWithOverwritten)
+	t.Run("SpoofViaBoundMetadataGroupAttrOverwritten", testReservedStampsSpoofViaBoundMetadataGroupAttrOverwritten)
+	t.Run("SpoofViaWithGroupMetadataBoundAttrOverwritten", testReservedStampsSpoofViaWithGroupMetadataBoundAttrOverwritten)
+}
+
+func testReservedStampsSpoofInsideMetadataGroupOverwritten(t *testing.T) {
 	meta := deliverAndDecodeMetadata(t, func(logger *slog.Logger) {
 		logger.Warn("delete",
 			"event-type", "project.delete",
@@ -198,7 +210,7 @@ func TestReservedStamps_SpoofInsideMetadataGroup_Overwritten(t *testing.T) {
 		"expected the real %s stamp to be present, metadata = %v", ledgerly.MetaInstanceID, meta)
 }
 
-func TestReservedStamps_SpoofViaBoundLoggerWith_Overwritten(t *testing.T) {
+func testReservedStampsSpoofViaBoundLoggerWithOverwritten(t *testing.T) {
 	meta := deliverAndDecodeMetadata(t, func(logger *slog.Logger) {
 		logger.With(ledgerly.MetaSeq, "spoofed-bound").Warn("delete", "event-type", "project.delete")
 	})
@@ -211,7 +223,7 @@ func TestReservedStamps_SpoofViaBoundLoggerWith_Overwritten(t *testing.T) {
 		"expected the real %s stamp to be present, metadata = %v", ledgerly.MetaInstanceID, meta)
 }
 
-func TestReservedStamps_SpoofViaBoundMetadataGroupAttr_Overwritten(t *testing.T) {
+func testReservedStampsSpoofViaBoundMetadataGroupAttrOverwritten(t *testing.T) {
 	meta := deliverAndDecodeMetadata(t, func(logger *slog.Logger) {
 		logger.With(slog.Group("metadata", ledgerly.MetaSeq, "spoofed-bound-group")).
 			Warn("delete", "event-type", "project.delete")
@@ -225,7 +237,7 @@ func TestReservedStamps_SpoofViaBoundMetadataGroupAttr_Overwritten(t *testing.T)
 		"expected the real %s stamp to be present, metadata = %v", ledgerly.MetaInstanceID, meta)
 }
 
-func TestReservedStamps_SpoofViaWithGroupMetadataBoundAttr_Overwritten(t *testing.T) {
+func testReservedStampsSpoofViaWithGroupMetadataBoundAttrOverwritten(t *testing.T) {
 	// The WithGroup("metadata").With(MetaSeq, ...) shape: the bound attr is
 	// group-qualified into cr.Metadata, and the reserved-key overwrite must
 	// still win when the event is stamped.
@@ -246,7 +258,7 @@ func TestReservedStamps_SpoofViaWithGroupMetadataBoundAttr_Overwritten(t *testin
 		"expected the real %s stamp, got %q", ledgerly.MetaInstanceID, stamped[ledgerly.MetaInstanceID])
 }
 
-func TestHandler_Enabled_FallsBackToNextForUnwantedLevels(t *testing.T) {
+func TestHandlerEnabledFallsBackToNextForUnwantedLevels(t *testing.T) {
 	spy := newSpyHandler(false)
 	fallback := []ledgerly.Rule{{SchemaVersion: ledgerly.SchemaVersion, EventType: "project.delete", LevelAtLeast: "error"}}
 	h, err := ledgerly.NewHandler(fallback, spy, ledgerly.WithBufferDir(t.TempDir()))
@@ -258,7 +270,13 @@ func TestHandler_Enabled_FallsBackToNextForUnwantedLevels(t *testing.T) {
 		"expected Enabled(error) to be true: the rule wants error")
 }
 
-func TestBuffer_AppendReplayAckAcrossReopen(t *testing.T) {
+func TestBuffer(t *testing.T) {
+	t.Run("AppendReplayAckAcrossReopen", testBufferAppendReplayAckAcrossReopen)
+	t.Run("CorruptTailTruncatedOnOpen", testBufferCorruptTailTruncatedOnOpen)
+	t.Run("TornCompactionStaleCursorClampedOnReopen", testBufferTornCompactionStaleCursorClampedOnReopen)
+}
+
+func testBufferAppendReplayAckAcrossReopen(t *testing.T) {
 	dir := t.TempDir()
 
 	b, err := ledgerly.OpenBuffer(dir)
@@ -292,7 +310,7 @@ func TestBuffer_AppendReplayAckAcrossReopen(t *testing.T) {
 	require.True(t, empty, "isEmpty after full ack = %v, %v; want true, nil", empty, err)
 }
 
-func TestBuffer_CorruptTailTruncatedOnOpen(t *testing.T) {
+func testBufferCorruptTailTruncatedOnOpen(t *testing.T) {
 	dir := t.TempDir()
 	segment := filepath.Join(dir, ledgerly.SegmentFile)
 	err := os.WriteFile(segment, []byte("{\"n\":1}\n{\"n\":2}\n{\"partial"), 0o600)
@@ -306,7 +324,7 @@ func TestBuffer_CorruptTailTruncatedOnOpen(t *testing.T) {
 		"expected the partial tail record to be truncated away, got %d records: %q", len(records), records)
 }
 
-func TestBuffer_TornCompactionStaleCursor_ClampedOnReopen(t *testing.T) {
+func testBufferTornCompactionStaleCursorClampedOnReopen(t *testing.T) {
 	dir := t.TempDir()
 
 	// Simulate a crash between compaction's Truncate(0) and its cursor
@@ -346,7 +364,7 @@ func TestBuffer_TornCompactionStaleCursor_ClampedOnReopen(t *testing.T) {
 	require.NoError(t, err, "close after reopen: %v", err)
 }
 
-func TestJittered_StaysWithinHalfToFullRange(t *testing.T) {
+func TestJitteredStaysWithinHalfToFullRange(t *testing.T) {
 	d := 100 * time.Millisecond
 	for range 100 {
 		got := ledgerly.Jittered(d)
@@ -357,7 +375,7 @@ func TestJittered_StaysWithinHalfToFullRange(t *testing.T) {
 	require.Equal(t, time.Duration(1), got, "jittered(1) = %d, want 1", got)
 }
 
-func TestSequencer_DoubleCloseAndNextAfterClose(t *testing.T) {
+func TestSequencerDoubleCloseAndNextAfterClose(t *testing.T) {
 	dir := t.TempDir()
 	s, err := ledgerly.OpenSequencer(dir, testBlockSize)
 	require.NoError(t, err, "openSequencer: %v", err)

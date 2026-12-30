@@ -44,7 +44,12 @@ type matcherFixtureCase struct {
 	Rules []apirules.Rule `json:"rules"`
 }
 
-func TestConformanceFixtures_MatcherRuleLists_RoundTripThroughAPIRules(t *testing.T) {
+func TestConformanceFixtures(t *testing.T) {
+	t.Run("MatcherRuleListsRoundTripThroughAPIRules", testConformanceFixturesMatcherRuleListsRoundTripThroughAPIRules)
+	t.Run("EnvelopeSchemaVersionMatchesServerRefusalRule", testConformanceFixturesEnvelopeSchemaVersionMatchesServerRefusalRule)
+}
+
+func testConformanceFixturesMatcherRuleListsRoundTripThroughAPIRules(t *testing.T) {
 	raw := loadFixtureBytes(t, "matcher.json")
 
 	var cases []matcherFixtureCase
@@ -83,7 +88,7 @@ type envelopeFixtureCase struct {
 	Accepted bool              `json:"accepted"`
 }
 
-func TestConformanceFixtures_EnvelopeSchemaVersion_MatchesServerRefusalRule(t *testing.T) {
+func testConformanceFixturesEnvelopeSchemaVersionMatchesServerRefusalRule(t *testing.T) {
 	raw := loadFixtureBytes(t, "envelope.json")
 
 	var cases []envelopeFixtureCase

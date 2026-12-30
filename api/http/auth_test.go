@@ -63,7 +63,13 @@ func postEvent(t *testing.T, server *apihttp.T, token string) int {
 	return w.Code
 }
 
-func TestJWTSignatureVerification(t *testing.T) {
+func TestJWT(t *testing.T) {
+	t.Run("SignatureVerification", testJWTSignatureVerification)
+	t.Run("NoKeyConfigured", testJWTNoKeyConfigured)
+	t.Run("OnlyRS256Accepted", testJWTOnlyRS256Accepted)
+}
+
+func testJWTSignatureVerification(t *testing.T) {
 	t.Log("\tGiven an HTTP server configured with an RSA public key")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -85,25 +91,25 @@ func TestJWTSignatureVerification(t *testing.T) {
 		token func(t *testing.T) string
 		want  int
 	}{
-		{"valid RS256-signed token", func(t *testing.T) string {
+		{"ValidRS256SignedToken", func(t *testing.T) string {
 			return signJWT(validClaims())
 		}, http.StatusAccepted},
 
-		{"signed with a different key", func(t *testing.T) string {
+		{"SignedWithADifferentKey", func(t *testing.T) string {
 			otherKey := mustGenerateKey(t)
 			s, err := jwt.NewWithClaims(jwt.SigningMethodRS256, validClaims()).SignedString(otherKey)
 			require.NoError(t, err)
 			return s
 		}, http.StatusUnauthorized},
 
-		{"alg=none", func(t *testing.T) string {
+		{"AlgNone", func(t *testing.T) string {
 			s, err := jwt.NewWithClaims(jwt.SigningMethodNone, validClaims()).
 				SignedString(jwt.UnsafeAllowNoneSignatureType)
 			require.NoError(t, err)
 			return s
 		}, http.StatusUnauthorized},
 
-		{"HS256 signed with the public key bytes (alg confusion)", func(t *testing.T) string {
+		{"HS256SignedWithThePublicKeyBytesAlgConfusion", func(t *testing.T) string {
 			der, err := x509.MarshalPKIXPublicKey(&testKey.PublicKey)
 			require.NoError(t, err)
 			s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, validClaims()).SignedString(der)
@@ -111,19 +117,19 @@ func TestJWTSignatureVerification(t *testing.T) {
 			return s
 		}, http.StatusUnauthorized},
 
-		{"expired token", func(t *testing.T) string {
+		{"ExpiredToken", func(t *testing.T) string {
 			claims := validClaims()
 			claims["exp"] = time.Now().Add(-time.Hour).Unix()
 			return signJWT(claims)
 		}, http.StatusUnauthorized},
 
-		{"missing exp", func(t *testing.T) string {
+		{"MissingExp", func(t *testing.T) string {
 			claims := validClaims()
 			delete(claims, "exp")
 			return signJWT(claims)
 		}, http.StatusUnauthorized},
 
-		{"tampered payload after signing", func(t *testing.T) string {
+		{"TamperedPayloadAfterSigning", func(t *testing.T) string {
 			// Splice a forged payload onto a genuine signature.
 			token := strings.Split(signJWT(validClaims()), ".")
 			forged := strings.Split(signJWT(jwt.MapClaims{
@@ -133,17 +139,17 @@ func TestJWTSignatureVerification(t *testing.T) {
 			return token[0] + "." + forged[1] + "." + token[2]
 		}, http.StatusUnauthorized},
 
-		{"garbage token", func(t *testing.T) string {
+		{"GarbageToken", func(t *testing.T) string {
 			return "not.a.jwt"
 		}, http.StatusUnauthorized},
 
-		{"iat in the future", func(t *testing.T) string {
+		{"IatInTheFuture", func(t *testing.T) string {
 			claims := validClaims()
 			claims["iat"] = time.Now().Add(time.Hour).Unix()
 			return signJWT(claims)
 		}, http.StatusUnauthorized},
 
-		{"lifetime beyond the 24h cap", func(t *testing.T) string {
+		{"LifetimeBeyondThe24hCap", func(t *testing.T) string {
 			claims := validClaims()
 			claims["exp"] = time.Now().Add(10 * 365 * 24 * time.Hour).Unix()
 			return signJWT(claims)
@@ -159,7 +165,7 @@ func TestJWTSignatureVerification(t *testing.T) {
 	}
 }
 
-func TestJWTNoKeyConfigured(t *testing.T) {
+func testJWTNoKeyConfigured(t *testing.T) {
 	t.Log("\tGiven servers without a public key")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -204,7 +210,7 @@ func TestJWTNoKeyConfigured(t *testing.T) {
 
 // Only RS256 is accepted. Every token here carries a valid signature from
 // the configured key, so its signing method is the only reason to refuse it.
-func TestJWTOnlyRS256Accepted(t *testing.T) {
+func testJWTOnlyRS256Accepted(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 

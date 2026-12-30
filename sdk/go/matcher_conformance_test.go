@@ -37,7 +37,7 @@ func loadMatcherCases(t *testing.T) []matcherCase {
 	return cases
 }
 
-func TestMatch_ConformanceSuite(t *testing.T) {
+func TestMatchConformanceSuite(t *testing.T) {
 	for _, c := range loadMatcherCases(t) {
 		t.Run(c.Name, func(t *testing.T) {
 			matched, ids := ledgerly.Match(c.Rules, c.Input)

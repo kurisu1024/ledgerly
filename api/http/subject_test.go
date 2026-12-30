@@ -21,10 +21,10 @@ import (
 	"go.uber.org/zap"
 )
 
-// TestAuthMiddleware_PropagatesSubject pins the ADR-0002 requirement that
+// TestAuthMiddlewarePropagatesSubject pins the ADR-0002 requirement that
 // the JWT's sub claim is available to handlers (rule-mutation audit events
 // need an actor).
-func TestAuthMiddleware_PropagatesSubject(t *testing.T) {
+func TestAuthMiddlewarePropagatesSubject(t *testing.T) {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err, "generating test key: %v", err)
 

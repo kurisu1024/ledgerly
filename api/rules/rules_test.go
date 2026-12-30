@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRoundTrip_DomainToWireToDomain(t *testing.T) {
+func TestRoundTripDomainToWireToDomain(t *testing.T) {
 	tenantID := uuid.New()
 	d := domain.Rule{
 		ID:            uuid.New(),
@@ -32,19 +32,24 @@ func TestRoundTrip_DomainToWireToDomain(t *testing.T) {
 		"expected ToDomain to scope rule to tenantID %s, got %s", tenantID, back.TenantID)
 }
 
-func TestParseRuleID_RejectsBadUUID(t *testing.T) {
+func TestParseRuleID(t *testing.T) {
+	t.Run("RejectsBadUUID", testParseRuleIDRejectsBadUUID)
+	t.Run("AcceptsValidUUID", testParseRuleIDAcceptsValidUUID)
+}
+
+func testParseRuleIDRejectsBadUUID(t *testing.T) {
 	_, err := apirules.ParseRuleID("not-a-uuid")
 	require.Error(t, err, "expected error for malformed rule id, got nil")
 }
 
-func TestParseRuleID_AcceptsValidUUID(t *testing.T) {
+func testParseRuleIDAcceptsValidUUID(t *testing.T) {
 	id := uuid.New()
 	got, err := apirules.ParseRuleID(id.String())
 	require.NoError(t, err, "expected valid uuid to parse, got %v", err)
 	require.Equal(t, id, got, "expected parsed id %s, got %s", id, got)
 }
 
-func TestToDomain_RejectsUnknownSchemaVersion(t *testing.T) {
+func TestToDomainRejectsUnknownSchemaVersion(t *testing.T) {
 	tenantID := uuid.New()
 	wire := apirules.Rule{
 		SchemaVersion: 99,

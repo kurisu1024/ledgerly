@@ -53,7 +53,18 @@ func execVerifyCmd(t *testing.T, args []string, stdin []byte) (stdout, stderr st
 	return out.String(), errOut.String(), exitCode
 }
 
-func TestVerifyValidFileExitsZero(t *testing.T) {
+func TestVerify(t *testing.T) {
+	t.Run("ValidFileExitsZero", testVerifyValidFileExitsZero)
+	t.Run("InterleavedMultiChainGroupsCorrectly", testVerifyInterleavedMultiChainGroupsCorrectly)
+	t.Run("TamperedExitsOneNamingDetails", testVerifyTamperedExitsOneNamingDetails)
+	t.Run("ReadsFromStdinDash", testVerifyReadsFromStdinDash)
+	t.Run("EmptyArrayExitsOneUnverifiable", testVerifyEmptyArrayExitsOneUnverifiable)
+	t.Run("MalformedJSONExitsTwo", testVerifyMalformedJSONExitsTwo)
+	t.Run("JSONOutputIsKebabCase", testVerifyJSONOutputIsKebabCase)
+	t.Run("FailedTableRowNamesTheCall", testVerifyFailedTableRowNamesTheCall)
+}
+
+func testVerifyValidFileExitsZero(t *testing.T) {
 	dtos := buildVerifyChainDTOs(4, uuid.New())
 	payload, _ := json.Marshal(dtos)
 
@@ -61,7 +72,7 @@ func TestVerifyValidFileExitsZero(t *testing.T) {
 	require.Equal(t, 0, code, "expected exit 0 for a valid chain, got %d (stderr: %s)", code, stderr)
 }
 
-func TestVerifyInterleavedMultiChainGroupsCorrectly(t *testing.T) {
+func testVerifyInterleavedMultiChainGroupsCorrectly(t *testing.T) {
 	a := buildVerifyChainDTOs(3, uuid.New())
 	b := buildVerifyChainDTOs(3, uuid.New())
 
@@ -82,7 +93,7 @@ func TestVerifyInterleavedMultiChainGroupsCorrectly(t *testing.T) {
 	require.Len(t, results, 2, "expected 2 chain results (grouped by chain-id), got %d", len(results))
 }
 
-func TestVerifyTamperedExitsOneNamingDetails(t *testing.T) {
+func testVerifyTamperedExitsOneNamingDetails(t *testing.T) {
 	dtos := buildVerifyChainDTOs(4, uuid.New())
 	dtos[2].Action = "project.delete" // breaks the hash at index 2
 
@@ -96,7 +107,7 @@ func TestVerifyTamperedExitsOneNamingDetails(t *testing.T) {
 		"expected output to name the chain-id %q, got: %s", dtos[0].ChainID, combined)
 }
 
-func TestVerifyReadsFromStdinDash(t *testing.T) {
+func testVerifyReadsFromStdinDash(t *testing.T) {
 	dtos := buildVerifyChainDTOs(2, uuid.New())
 	payload, _ := json.Marshal(dtos)
 
@@ -104,21 +115,21 @@ func TestVerifyReadsFromStdinDash(t *testing.T) {
 	require.Equal(t, 0, code, "expected exit 0 reading a valid chain from stdin, got %d (stderr: %s)", code, stderr)
 }
 
-func TestVerifyEmptyArrayExitsOneUnverifiable(t *testing.T) {
+func testVerifyEmptyArrayExitsOneUnverifiable(t *testing.T) {
 	payload := []byte(`[]`)
 
 	_, _, code := execVerifyCmd(t, []string{writeTempFile(t, payload)}, nil)
 	require.Equal(t, 1, code, "expected exit 1 for an empty events array, got %d", code)
 }
 
-func TestVerifyMalformedJSONExitsTwo(t *testing.T) {
+func testVerifyMalformedJSONExitsTwo(t *testing.T) {
 	payload := []byte(`{not valid json`)
 
 	_, _, code := execVerifyCmd(t, []string{writeTempFile(t, payload)}, nil)
 	require.Equal(t, 2, code, "expected exit 2 for malformed JSON, got %d", code)
 }
 
-func TestVerifyJSONOutputIsKebabCase(t *testing.T) {
+func testVerifyJSONOutputIsKebabCase(t *testing.T) {
 	dtos := buildVerifyChainDTOs(2, uuid.New())
 	payload, _ := json.Marshal(dtos)
 
@@ -142,7 +153,7 @@ func (failingStdout) Write([]byte) (int, error) {
 	return 0, errors.New("stdout is gone")
 }
 
-func TestVerifyFailedTableRowNamesTheCall(t *testing.T) {
+func testVerifyFailedTableRowNamesTheCall(t *testing.T) {
 	dtos := buildVerifyChainDTOs(2, uuid.New())
 	// The table writer holds its output until Flush unless a row contains a
 	// newline. uuid.Parse accepts a UUID wrapped in any two characters, so this

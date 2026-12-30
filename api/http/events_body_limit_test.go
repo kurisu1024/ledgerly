@@ -47,7 +47,12 @@ func bloatedEvent(n int) Event {
 	}
 }
 
-// TestCreateEvent_OversizedBody_413 pins the issue #33 transport limit on
+func TestCreateEventBodyLimit(t *testing.T) {
+	t.Run("OversizedBody413", testCreateEventBodyLimitOversizedBody413)
+	t.Run("NormalBody202", testCreateEventBodyLimitNormalBody202)
+}
+
+// TestCreateEventBodyLimit/OversizedBody413 pins the issue #33 transport limit on
 // POST /v1/events: a body over eventBodyCapBytes must be rejected with 413
 // before decoding, and the event must never reach the audit chain (no
 // enqueue, so it can never appear in an export, however long we wait or how
@@ -57,7 +62,7 @@ func bloatedEvent(n int) Event {
 // unbounded, so this oversized body is accepted (202) and the event is
 // enqueued and later exported. Both assertions below are expected to fail
 // until a MaxBytesReader-style cap lands on this route.
-func TestCreateEvent_OversizedBody_413(t *testing.T) {
+func testCreateEventBodyLimitOversizedBody413(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -112,11 +117,11 @@ func TestCreateEvent_OversizedBody_413(t *testing.T) {
 	}
 }
 
-// TestCreateEvent_NormalBody_202 is the accompanying happy-path pin: a
+// TestCreateEventBodyLimit/NormalBody202 is the accompanying happy-path pin: a
 // normal-size event must still be accepted (202) once a cap exists. This is
 // expected to PASS both before and after the fix — it guards against an
 // overzealous limit implementation breaking legitimate traffic.
-func TestCreateEvent_NormalBody_202(t *testing.T) {
+func testCreateEventBodyLimitNormalBody202(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 

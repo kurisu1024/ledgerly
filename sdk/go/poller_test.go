@@ -42,14 +42,24 @@ func newRulesServer(body []byte, etag string) *rulesServer {
 const validRulesEnvelope = `{"schema-version":1,"rules":[{"id":"r1","schema-version":1,"event-type":"project.delete","level-at-least":"warn"}]}`
 const schemaV2RulesEnvelope = `{"schema-version":2,"rules":[]}`
 
-func TestPoller_FirstFetchTimeout_ShorterThanSteadyState(t *testing.T) {
+func TestPoller(t *testing.T) {
+	t.Run("FirstFetchTimeoutShorterThanSteadyState", testPollerFirstFetchTimeoutShorterThanSteadyState)
+	t.Run("SyncFirstFetchBoundedByFirstFetchTimeout", testPollerSyncFirstFetchBoundedByFirstFetchTimeout)
+	t.Run("StartupEmitsSDKStartedRegimeFallback", testPollerStartupEmitsSDKStartedRegimeFallback)
+	t.Run("FirstFetchSwapsRulesAndEmitsActivatedRegime", testPollerFirstFetchSwapsRulesAndEmitsActivatedRegime)
+	t.Run("ETagSentOnSubsequentFetch", testPollerETagSentOnSubsequentFetch)
+	t.Run("304NoOp", testPoller304NoOp)
+	t.Run("SchemaVersion2RefusedKeepsCurrentRules", testPollerSchemaVersion2RefusedKeepsCurrentRules)
+}
+
+func testPollerFirstFetchTimeoutShorterThanSteadyState(t *testing.T) {
 	// The synchronous first fetch runs inside NewHandler, so its budget
 	// must be tighter than the steady-state poll timeout.
 	require.Less(t, ledgerly.FirstFetchTimeout, ledgerly.FetchTimeout,
 		"expected the constructor's first-fetch timeout (%s) to be shorter than the steady-state fetch timeout (%s)", ledgerly.FirstFetchTimeout, ledgerly.FetchTimeout)
 }
 
-func TestPoller_SyncFirstFetch_BoundedByFirstFetchTimeout(t *testing.T) {
+func testPollerSyncFirstFetchBoundedByFirstFetchTimeout(t *testing.T) {
 	// A hung rules endpoint must not hang construction beyond the (short)
 	// first-fetch timeout.
 	release := make(chan struct{})
@@ -73,7 +83,12 @@ func TestPoller_SyncFirstFetch_BoundedByFirstFetchTimeout(t *testing.T) {
 		"expected start's synchronous first fetch to give up after its own short timeout, took %s", elapsed)
 }
 
-func TestNewHandler_SyncFirstFetch_RulesActiveOnReturn(t *testing.T) {
+func TestNewHandlerPoller(t *testing.T) {
+	t.Run("SyncFirstFetchRulesActiveOnReturn", testNewHandlerPollerSyncFirstFetchRulesActiveOnReturn)
+	t.Run("AsyncFirstFetchReturnsImmediatelyThenActivates", testNewHandlerPollerAsyncFirstFetchReturnsImmediatelyThenActivates)
+}
+
+func testNewHandlerPollerSyncFirstFetchRulesActiveOnReturn(t *testing.T) {
 	server := newRulesServer([]byte(validRulesEnvelope), `"etag-1"`)
 	defer server.Close()
 
@@ -90,7 +105,7 @@ func TestNewHandler_SyncFirstFetch_RulesActiveOnReturn(t *testing.T) {
 		"expected the default synchronous first fetch to have the server's rules active when NewHandler returns")
 }
 
-func TestNewHandler_AsyncFirstFetch_ReturnsImmediatelyThenActivates(t *testing.T) {
+func testNewHandlerPollerAsyncFirstFetchReturnsImmediatelyThenActivates(t *testing.T) {
 	release := make(chan struct{})
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		<-release
@@ -122,7 +137,7 @@ func TestNewHandler_AsyncFirstFetch_ReturnsImmediatelyThenActivates(t *testing.T
 	}), "expected the async first fetch to eventually activate the server's rules")
 }
 
-func TestPoller_Startup_EmitsSDKStartedRegimeFallback(t *testing.T) {
+func testPollerStartupEmitsSDKStartedRegimeFallback(t *testing.T) {
 	server := newRulesServer([]byte(validRulesEnvelope), `"etag-1"`)
 	defer server.Close()
 
@@ -133,7 +148,7 @@ func TestPoller_Startup_EmitsSDKStartedRegimeFallback(t *testing.T) {
 		"expected NewHandler to emit a chained sdk.started (regime=fallback) event via next on construction")
 }
 
-func TestPoller_FirstFetch_SwapsRulesAndEmitsActivatedRegime(t *testing.T) {
+func testPollerFirstFetchSwapsRulesAndEmitsActivatedRegime(t *testing.T) {
 	server := newRulesServer([]byte(validRulesEnvelope), `"etag-1"`)
 	defer server.Close()
 
@@ -157,7 +172,7 @@ func TestPoller_FirstFetch_SwapsRulesAndEmitsActivatedRegime(t *testing.T) {
 		"expected a second chained event (sdk.rules-activated) after the first successful rules fetch")
 }
 
-func TestPoller_ETagSentOnSubsequentFetch(t *testing.T) {
+func testPollerETagSentOnSubsequentFetch(t *testing.T) {
 	server := newRulesServer([]byte(validRulesEnvelope), `"etag-1"`)
 	defer server.Close()
 
@@ -168,7 +183,7 @@ func TestPoller_ETagSentOnSubsequentFetch(t *testing.T) {
 		"expected the poller to make at least two fetches, the second carrying If-None-Match")
 }
 
-func TestPoller_304_NoOp(t *testing.T) {
+func testPoller304NoOp(t *testing.T) {
 	server := newRulesServer([]byte(validRulesEnvelope), `"etag-1"`)
 	defer server.Close()
 
@@ -183,7 +198,7 @@ func TestPoller_304_NoOp(t *testing.T) {
 		"expected a 304 Not Modified response to be a no-op: the active rule set pointer should not change")
 }
 
-func TestPoller_SchemaVersion2_Refused_KeepsCurrentRules(t *testing.T) {
+func testPollerSchemaVersion2RefusedKeepsCurrentRules(t *testing.T) {
 	server := newRulesServer([]byte(schemaV2RulesEnvelope), `"etag-bad"`)
 	defer server.Close()
 
@@ -200,7 +215,7 @@ func TestPoller_SchemaVersion2_Refused_KeepsCurrentRules(t *testing.T) {
 		"expected an envelope with an unrecognized schema-version to be refused, keeping the compiled-in fallback rules active")
 }
 
-func TestFetchRules_RefusesOversizedEnvelope(t *testing.T) {
+func TestFetchRulesRefusesOversizedEnvelope(t *testing.T) {
 	// A rules envelope beyond the decode cap must be refused, keeping the
 	// caller's current rule set active — defense in depth against a
 	// misbehaving (or compromised) rules endpoint.

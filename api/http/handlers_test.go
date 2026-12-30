@@ -19,6 +19,11 @@ import (
 )
 
 func TestCreateEvent(t *testing.T) {
+	t.Run("Accepted", testCreateEventAccepted)
+	t.Run("IgnoresBodyTenantID", testCreateEventIgnoresBodyTenantID)
+}
+
+func testCreateEventAccepted(t *testing.T) {
 	t.Log("\tGiven an HTTP server with in-memory storage")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -80,6 +85,11 @@ func TestCreateEvent(t *testing.T) {
 }
 
 func TestExportEvents(t *testing.T) {
+	t.Run("ReturnsCreatedEvent", testExportEventsReturnsCreatedEvent)
+	t.Run("BlockIDOtherTenantEmpty", testExportEventsBlockIDOtherTenantEmpty)
+}
+
+func testExportEventsReturnsCreatedEvent(t *testing.T) {
 	t.Log("\tGiven an HTTP server with stored events")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -209,7 +219,7 @@ func TestInvalidTenantID(t *testing.T) {
 
 // An event is stored under the tenant of the token. A tenant ID in the
 // request body is ignored (docs/go-guide.md, section 9).
-func TestCreateEventIgnoresBodyTenantID(t *testing.T) {
+func testCreateEventIgnoresBodyTenantID(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -247,7 +257,7 @@ func TestCreateEventIgnoresBodyTenantID(t *testing.T) {
 
 // An export by block ID never returns another tenant's block
 // (docs/go-guide.md, section 9).
-func TestExportEventsBlockIDOtherTenantEmpty(t *testing.T) {
+func testExportEventsBlockIDOtherTenantEmpty(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 

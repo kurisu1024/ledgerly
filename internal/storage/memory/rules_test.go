@@ -23,7 +23,13 @@ func newRule(tenantID uuid.UUID) rules.Rule {
 	}
 }
 
-func TestRules_TenantIsolation(t *testing.T) {
+func TestRules(t *testing.T) {
+	t.Run("TenantIsolation", testRulesTenantIsolation)
+	t.Run("MutateAbortsOnFnError", testRulesMutateAbortsOnFnError)
+	t.Run("MutateRace", testRulesMutateRace)
+}
+
+func testRulesTenantIsolation(t *testing.T) {
 	t.Log("\tGiven an in-memory rule store")
 	store := memory.NewRules()
 	ctx := context.Background()
@@ -59,7 +65,7 @@ func TestRules_TenantIsolation(t *testing.T) {
 	t.Logf("\t%s\tTenants correctly isolated", pass)
 }
 
-func TestRules_MutateAbortsOnFnError(t *testing.T) {
+func testRulesMutateAbortsOnFnError(t *testing.T) {
 	t.Log("\tGiven a tenant with an existing rule")
 	store := memory.NewRules()
 	ctx := context.Background()
@@ -86,7 +92,7 @@ func TestRules_MutateAbortsOnFnError(t *testing.T) {
 	t.Logf("\t%s\tStore left unchanged after aborted mutation", pass)
 }
 
-func TestRules_MutateRace(t *testing.T) {
+func testRulesMutateRace(t *testing.T) {
 	// Run with -race to prove MutateRules is safe for concurrent callers.
 	store := memory.NewRules()
 	ctx := context.Background()

@@ -129,9 +129,14 @@ func writeEmptyBlock(t *testing.T, store storage.Storage, tenantID uuid.UUID) uu
 	return blockID
 }
 
+func TestFetchBlock(t *testing.T) {
+	t.Run("MissingForKnownTenant", testFetchBlockMissingForKnownTenant)
+	t.Run("OtherTenantNotFound", testFetchBlockOtherTenantNotFound)
+}
+
 // A block ID that a tenant does not hold is an error, also when the tenant
 // holds other blocks.
-func TestFetchBlockMissingForKnownTenant(t *testing.T) {
+func testFetchBlockMissingForKnownTenant(t *testing.T) {
 	store := memory.New()
 	tenantID := uuid.New()
 	writeEmptyBlock(t, store, tenantID)
@@ -141,7 +146,7 @@ func TestFetchBlockMissingForKnownTenant(t *testing.T) {
 }
 
 // A block of another tenant is not found (docs/go-guide.md, section 9).
-func TestFetchBlockOtherTenantNotFound(t *testing.T) {
+func testFetchBlockOtherTenantNotFound(t *testing.T) {
 	store := memory.New()
 	ctx := context.Background()
 	tenantA, tenantB, tenantC := uuid.New(), uuid.New(), uuid.New()

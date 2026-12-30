@@ -24,12 +24,23 @@ func validRule() rules.Rule {
 	}
 }
 
-func TestValidate_AcceptsFieldCondition(t *testing.T) {
+func TestValidate(t *testing.T) {
+	t.Run("AcceptsFieldCondition", testValidateAcceptsFieldCondition)
+	t.Run("AcceptsLevelAtLeastOnly", testValidateAcceptsLevelAtLeastOnly)
+	t.Run("RejectsMissingEventType", testValidateRejectsMissingEventType)
+	t.Run("RejectsNoConditions", testValidateRejectsNoConditions)
+	t.Run("RejectsUnknownSchemaVersion", testValidateRejectsUnknownSchemaVersion)
+	t.Run("RejectsUnknownFieldOp", testValidateRejectsUnknownFieldOp)
+	t.Run("RejectsEqualsWithEmptyValue", testValidateRejectsEqualsWithEmptyValue)
+	t.Run("Bounds", testValidateBounds)
+}
+
+func testValidateAcceptsFieldCondition(t *testing.T) {
 	err := rules.Validate(validRule())
 	require.NoError(t, err, "expected valid rule to pass, got %v", err)
 }
 
-func TestValidate_AcceptsLevelAtLeastOnly(t *testing.T) {
+func testValidateAcceptsLevelAtLeastOnly(t *testing.T) {
 	r := validRule()
 	r.Fields = nil
 	r.LevelAtLeast = "error"
@@ -37,42 +48,42 @@ func TestValidate_AcceptsLevelAtLeastOnly(t *testing.T) {
 	require.NoError(t, err, "expected valid rule to pass, got %v", err)
 }
 
-func TestValidate_RejectsMissingEventType(t *testing.T) {
+func testValidateRejectsMissingEventType(t *testing.T) {
 	r := validRule()
 	r.EventType = ""
 	require.Error(t, rules.Validate(r), "expected error for missing event-type, got nil")
 }
 
-func TestValidate_RejectsNoConditions(t *testing.T) {
+func testValidateRejectsNoConditions(t *testing.T) {
 	r := validRule()
 	r.Fields = nil
 	r.LevelAtLeast = ""
 	require.Error(t, rules.Validate(r), "expected error when no conditions are present, got nil")
 }
 
-func TestValidate_RejectsUnknownSchemaVersion(t *testing.T) {
+func testValidateRejectsUnknownSchemaVersion(t *testing.T) {
 	r := validRule()
 	r.SchemaVersion = 99
 	require.Error(t, rules.Validate(r), "expected error for unknown schema version, got nil")
 }
 
-func TestValidate_RejectsUnknownFieldOp(t *testing.T) {
+func testValidateRejectsUnknownFieldOp(t *testing.T) {
 	r := validRule()
 	r.Fields = []rules.FieldCond{{Key: "k", Op: "contains", Value: "v"}}
 	require.Error(t, rules.Validate(r), "expected error for unknown field op, got nil")
 }
 
-func TestValidate_RejectsEqualsWithEmptyValue(t *testing.T) {
+func testValidateRejectsEqualsWithEmptyValue(t *testing.T) {
 	r := validRule()
 	r.Fields = []rules.FieldCond{{Key: "k", Op: rules.OpEquals, Value: ""}}
 	require.Error(t, rules.Validate(r), "expected error for equals condition with empty value, got nil")
 }
 
-// TestValidate_Bounds pins the size limits added for issue #24: every
+// TestValidate/Bounds pins the size limits added for issue #24: every
 // accepted rule is embedded twice into the permanent audit chain, so
 // unbounded rule content is an unbounded chain-growth lever. At-limit
 // values must pass; one-over must fail.
-func TestValidate_Bounds(t *testing.T) {
+func testValidateBounds(t *testing.T) {
 	manyFields := func(n int) []rules.FieldCond {
 		fs := make([]rules.FieldCond, 0, n)
 		for i := 0; i < n; i++ {
@@ -87,46 +98,46 @@ func TestValidate_Bounds(t *testing.T) {
 		wantErr bool
 	}{
 		{
-			name:   "event-type at limit passes",
+			name:   "EventTypeAtLimitPasses",
 			mutate: func(r *rules.Rule) { r.EventType = strings.Repeat("a", rules.MaxStringBytes) },
 		},
 		{
-			name:    "event-type over limit fails",
+			name:    "EventTypeOverLimitFails",
 			mutate:  func(r *rules.Rule) { r.EventType = strings.Repeat("a", rules.MaxStringBytes+1) },
 			wantErr: true,
 		},
 		{
-			name: "field key at limit passes",
+			name: "FieldKeyAtLimitPasses",
 			mutate: func(r *rules.Rule) {
 				r.Fields = []rules.FieldCond{{Key: strings.Repeat("k", rules.MaxStringBytes), Op: rules.OpExists}}
 			},
 		},
 		{
-			name: "field key over limit fails",
+			name: "FieldKeyOverLimitFails",
 			mutate: func(r *rules.Rule) {
 				r.Fields = []rules.FieldCond{{Key: strings.Repeat("k", rules.MaxStringBytes+1), Op: rules.OpExists}}
 			},
 			wantErr: true,
 		},
 		{
-			name: "field value at limit passes",
+			name: "FieldValueAtLimitPasses",
 			mutate: func(r *rules.Rule) {
 				r.Fields = []rules.FieldCond{{Key: "k", Op: rules.OpEquals, Value: strings.Repeat("v", rules.MaxStringBytes)}}
 			},
 		},
 		{
-			name: "field value over limit fails",
+			name: "FieldValueOverLimitFails",
 			mutate: func(r *rules.Rule) {
 				r.Fields = []rules.FieldCond{{Key: "k", Op: rules.OpEquals, Value: strings.Repeat("v", rules.MaxStringBytes+1)}}
 			},
 			wantErr: true,
 		},
 		{
-			name:   "fields at limit passes",
+			name:   "FieldsAtLimitPasses",
 			mutate: func(r *rules.Rule) { r.Fields = manyFields(rules.MaxFieldConds) },
 		},
 		{
-			name:    "fields over limit fails",
+			name:    "FieldsOverLimitFails",
 			mutate:  func(r *rules.Rule) { r.Fields = manyFields(rules.MaxFieldConds + 1) },
 			wantErr: true,
 		},
@@ -146,7 +157,12 @@ func TestValidate_Bounds(t *testing.T) {
 	}
 }
 
-func TestCanonicalJSON_OrderIndependent(t *testing.T) {
+func TestCanonicalJSON(t *testing.T) {
+	t.Run("OrderIndependent", testCanonicalJSONOrderIndependent)
+	t.Run("FixedForm", testCanonicalJSONFixedForm)
+}
+
+func testCanonicalJSONOrderIndependent(t *testing.T) {
 	a, b := validRule(), validRule()
 	b.ID = uuid.New()
 
@@ -158,7 +174,13 @@ func TestCanonicalJSON_OrderIndependent(t *testing.T) {
 		"expected canonical JSON to be order-independent:\n%s\nvs\n%s", json1, json2)
 }
 
-func TestETag_StableForSameContent(t *testing.T) {
+func TestETag(t *testing.T) {
+	t.Run("StableForSameContent", testETagStableForSameContent)
+	t.Run("ChangesWithContent", testETagChangesWithContent)
+	t.Run("EmptySetIsStable", testETagEmptySetIsStable)
+}
+
+func testETagStableForSameContent(t *testing.T) {
 	r := validRule()
 	tag1, err := rules.ETag([]rules.Rule{r})
 	require.NoError(t, err, "ETag: %v", err)
@@ -167,7 +189,7 @@ func TestETag_StableForSameContent(t *testing.T) {
 	require.Equal(t, tag1, tag2, "expected stable ETag for identical content, got %q vs %q", tag1, tag2)
 }
 
-func TestETag_ChangesWithContent(t *testing.T) {
+func testETagChangesWithContent(t *testing.T) {
 	r := validRule()
 	tag1, err := rules.ETag([]rules.Rule{r})
 	require.NoError(t, err, "ETag: %v", err)
@@ -177,7 +199,7 @@ func TestETag_ChangesWithContent(t *testing.T) {
 	require.NotEqual(t, tag1, tag2, "expected ETag to change when rule content changes, got %q for both", tag1)
 }
 
-func TestETag_EmptySetIsStable(t *testing.T) {
+func testETagEmptySetIsStable(t *testing.T) {
 	tag1, err := rules.ETag(nil)
 	require.NoError(t, err, "ETag: %v", err)
 	tag2, err := rules.ETag([]rules.Rule{})
@@ -187,7 +209,7 @@ func TestETag_EmptySetIsStable(t *testing.T) {
 
 // The canonical form of a rule set is fixed, byte for byte. ETags are made
 // from it, and each rule change writes it into the audit chain.
-func TestCanonicalJSONFixedForm(t *testing.T) {
+func testCanonicalJSONFixedForm(t *testing.T) {
 	tenantID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
 	set := []rules.Rule{
 		{

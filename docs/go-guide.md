@@ -243,13 +243,15 @@ func TestStorage(t *testing.T) {
 }
 ```
 
+A case can also be a named function that the group lists, as in `t.Run("OtherTenantNotFound", testFetchBlockOtherTenantNotFound)`. Its name is `test`, then the area, then the case.
+
 **Why:** the full name `TestStorage/FetchBlock/OtherTenantNotFound` reads as a path, and `go test -run` can select any level of it. Go replaces a space in a subtest name with an underscore, so names without either are the same in the code and in the output.
 
 ### 8.6 One storage suite runs against every backend
 
 The rules of the `Storage` interface are written once, as a function that takes a way to build a store. The suite runs once for the memory backend and once for Postgres.
 
-**Why:** today the memory tests and the Postgres tests are separate files with different cases. The Postgres tests check that another tenant's block is not found (`internal/storage/postgres/postgres_test.go:74`). The memory tests check the same rule in a second copy, written by hand. One suite means a rule that holds for one backend is checked for both.
+**Why:** today the memory tests and the Postgres tests are separate files with different cases. The Postgres tests check that another tenant's block is not found (`internal/storage/postgres/postgres_test.go:75`). The memory tests check the same rule in a second copy, written by hand. One suite means a rule that holds for one backend is checked for both.
 
 A test that is true for only one backend stays in that backend's package. Surviving a restart is an example.
 

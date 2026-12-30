@@ -19,7 +19,13 @@ func flattenVia(t *testing.T, h slog.Handler, r slog.Record) ledgerly.CapturedRe
 	return ledgerly.FlattenForHandler(r, hh.Groups(), hh.Attrs())
 }
 
-func TestWithGroup_BoundAttrsRouteToReservedGroups(t *testing.T) {
+func TestWithGroup(t *testing.T) {
+	t.Run("BoundAttrsRouteToReservedGroups", testWithGroupBoundAttrsRouteToReservedGroups)
+	t.Run("BoundAttrsNestedGroupsDotJoin", testWithGroupBoundAttrsNestedGroupsDotJoin)
+	t.Run("RecordAttrsFlattenLikeBoundAttrs", testWithGroupRecordAttrsFlattenLikeBoundAttrs)
+}
+
+func testWithGroupBoundAttrsRouteToReservedGroups(t *testing.T) {
 	// slog contract: attrs added after WithGroup belong under that group,
 	// so logger.WithGroup("resource").With("id", "x") must flatten exactly
 	// like an inline slog.Group("resource", "id", "x") — into Resource,
@@ -48,7 +54,7 @@ func TestWithGroup_BoundAttrsRouteToReservedGroups(t *testing.T) {
 	}
 }
 
-func TestWithGroup_BoundAttrsNestedGroupsDotJoin(t *testing.T) {
+func testWithGroupBoundAttrsNestedGroupsDotJoin(t *testing.T) {
 	base := newTestHandler(t, newSpyHandler(true))
 	derived := base.WithGroup("billing").WithGroup("invoice").WithAttrs([]slog.Attr{slog.String("id", "inv-1")})
 
@@ -60,7 +66,7 @@ func TestWithGroup_BoundAttrsNestedGroupsDotJoin(t *testing.T) {
 		"expected nested bound groups to dot-join like inline nested groups, got Fields = %v", cr.Fields)
 }
 
-func TestWithGroup_RecordAttrsFlattenLikeBoundAttrs(t *testing.T) {
+func testWithGroupRecordAttrsFlattenLikeBoundAttrs(t *testing.T) {
 	// Record attrs on a WithGroup("resource") handler must route the same
 	// way bound attrs do — into Resource — keeping the two paths identical.
 	base := newTestHandler(t, newSpyHandler(true))
@@ -75,7 +81,12 @@ func TestWithGroup_RecordAttrsFlattenLikeBoundAttrs(t *testing.T) {
 		"expected the record attr under the handler's resource group in Resource, got %q (Fields = %v)", got, cr.Fields)
 }
 
-func TestApplyReservedStamps_PresentAndNotOverridableByUserAttrs(t *testing.T) {
+func TestApplyReservedStamps(t *testing.T) {
+	t.Run("PresentAndNotOverridableByUserAttrs", testApplyReservedStampsPresentAndNotOverridableByUserAttrs)
+	t.Run("PresentOnNilMetadata", testApplyReservedStampsPresentOnNilMetadata)
+}
+
+func testApplyReservedStampsPresentAndNotOverridableByUserAttrs(t *testing.T) {
 	spoofed := map[string]string{
 		ledgerly.MetaInstanceID: "attacker-supplied-instance",
 		ledgerly.MetaSeq:        "999999",
@@ -92,7 +103,7 @@ func TestApplyReservedStamps_PresentAndNotOverridableByUserAttrs(t *testing.T) {
 		"expected non-reserved metadata to survive stamping, got %q", got["other"])
 }
 
-func TestApplyReservedStamps_PresentOnNilMetadata(t *testing.T) {
+func testApplyReservedStampsPresentOnNilMetadata(t *testing.T) {
 	got := ledgerly.ApplyReservedStamps(nil, "instance-a", 1)
 
 	require.Equal(t, "instance-a", got[ledgerly.MetaInstanceID],

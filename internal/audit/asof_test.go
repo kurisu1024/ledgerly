@@ -27,8 +27,17 @@ func appendAll(chain audit.EventChain, events ...audit.Event) audit.EventChain {
 	return chain
 }
 
+func TestCutAtTime(t *testing.T) {
+	t.Run("BasicPrefix", testCutAtTimeBasicPrefix)
+	t.Run("AdversarialOutOfOrder", testCutAtTimeAdversarialOutOfOrder)
+	t.Run("BeforeFirstEvent", testCutAtTimeBeforeFirstEvent)
+	t.Run("AfterLastEvent", testCutAtTimeAfterLastEvent)
+	t.Run("NanosecondBoundaryInclusive", testCutAtTimeNanosecondBoundaryInclusive)
+	t.Run("Immutability", testCutAtTimeImmutability)
+}
+
 // Case 1: in-order timestamps, cut lands in the middle of the chain.
-func TestCutAtTime_BasicPrefix(t *testing.T) {
+func testCutAtTimeBasicPrefix(t *testing.T) {
 	t.Log("\tGiven a chain with strictly increasing occurred-at timestamps")
 	tenantID := uuid.New()
 	base := time.Date(2025, 6, 1, 10, 0, 0, 0, time.UTC)
@@ -62,7 +71,7 @@ func TestCutAtTime_BasicPrefix(t *testing.T) {
 // occurred-at order — a naive `occurred-at <= t` filter over the full event
 // set picks a non-prefix subset that fails VerifyChain. CutAtTime must
 // instead walk in append order and stop at the first event after t.
-func TestCutAtTime_AdversarialOutOfOrder(t *testing.T) {
+func testCutAtTimeAdversarialOutOfOrder(t *testing.T) {
 	t.Log("\tGiven a chain appended in order but with out-of-order occurred-at timestamps [10:00, 10:05, 10:02, 10:07]")
 	tenantID := uuid.New()
 	day := time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC)
@@ -113,7 +122,7 @@ func actionsOf(c audit.EventChain) []string {
 }
 
 // Case 3: cut before the first event's timestamp omits the whole chain.
-func TestCutAtTime_BeforeFirstEvent(t *testing.T) {
+func testCutAtTimeBeforeFirstEvent(t *testing.T) {
 	t.Log("\tGiven a chain whose first event occurs at 10:00")
 	tenantID := uuid.New()
 	base := time.Date(2025, 6, 1, 10, 0, 0, 0, time.UTC)
@@ -134,7 +143,7 @@ func TestCutAtTime_BeforeFirstEvent(t *testing.T) {
 }
 
 // Case 4: cut after the last event's timestamp returns the whole chain.
-func TestCutAtTime_AfterLastEvent(t *testing.T) {
+func testCutAtTimeAfterLastEvent(t *testing.T) {
 	t.Log("\tGiven a chain whose last event occurs at 10:01")
 	tenantID := uuid.New()
 	base := time.Date(2025, 6, 1, 10, 0, 0, 0, time.UTC)
@@ -157,7 +166,7 @@ func TestCutAtTime_AfterLastEvent(t *testing.T) {
 
 // Case 5: nanosecond-precision inclusive boundary — an event occurring at
 // exactly t is included (!After(t) semantics), one 1ns later is excluded.
-func TestCutAtTime_NanosecondBoundaryInclusive(t *testing.T) {
+func testCutAtTimeNanosecondBoundaryInclusive(t *testing.T) {
 	t.Log("\tGiven a chain with an event exactly at t and another 1ns after t")
 	tenantID := uuid.New()
 	boundary := time.Date(2025, 6, 1, 10, 0, 0, 500, time.UTC)
@@ -180,7 +189,7 @@ func TestCutAtTime_NanosecondBoundaryInclusive(t *testing.T) {
 
 // Case 6: CutAtTime must not mutate the input chain — mutating the returned
 // prefix's events must not be visible through the original chain.
-func TestCutAtTime_Immutability(t *testing.T) {
+func testCutAtTimeImmutability(t *testing.T) {
 	t.Log("\tGiven a chain and a cut that yields a non-empty prefix")
 	tenantID := uuid.New()
 	base := time.Date(2025, 6, 1, 10, 0, 0, 0, time.UTC)

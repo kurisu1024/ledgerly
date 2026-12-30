@@ -30,7 +30,14 @@ func execExport(t *testing.T, deps cli.Deps, args ...string) (stdout string, err
 	return out.String(), err
 }
 
-func TestExportBlockIDQueryParam(t *testing.T) {
+func TestExport(t *testing.T) {
+	t.Run("BlockIDQueryParam", testExportBlockIDQueryParam)
+	t.Run("JSONRoundTripsBase64Hashes", testExportJSONRoundTripsBase64Hashes)
+	t.Run("TableOutputHasRowPerEvent", testExportTableOutputHasRowPerEvent)
+	t.Run("WritesToOutFile", testExportWritesToOutFile)
+}
+
+func testExportBlockIDQueryParam(t *testing.T) {
 	var gotQuery string
 	var gotPath string
 
@@ -51,7 +58,7 @@ func TestExportBlockIDQueryParam(t *testing.T) {
 	assert.Equal(t, blockID, gotQuery, "blockID query param = %q, want %q", gotQuery, blockID)
 }
 
-func TestExportJSONRoundTripsBase64Hashes(t *testing.T) {
+func testExportJSONRoundTripsBase64Hashes(t *testing.T) {
 	ev := sampleEvent()
 	ev.PrevHash = []byte{0xDE, 0xAD, 0xBE, 0xEF}
 	ev.EventHash = []byte{0xCA, 0xFE, 0xBA, 0xBE}
@@ -73,7 +80,7 @@ func TestExportJSONRoundTripsBase64Hashes(t *testing.T) {
 	assert.Equal(t, ev.EventHash, got[0].EventHash, "EventHash = %x, want %x", got[0].EventHash, ev.EventHash)
 }
 
-func TestExportTableOutputHasRowPerEvent(t *testing.T) {
+func testExportTableOutputHasRowPerEvent(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(t, w, []events.Event{sampleEvent(), sampleEvent()})
 	}))
@@ -89,7 +96,7 @@ func TestExportTableOutputHasRowPerEvent(t *testing.T) {
 		"expected a header row + 2 event rows, got %d lines: %q", len(lines), stdout)
 }
 
-func TestExportWritesToOutFile(t *testing.T) {
+func testExportWritesToOutFile(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(t, w, []events.Event{sampleEvent()})
 	}))

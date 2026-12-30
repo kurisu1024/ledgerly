@@ -61,6 +61,11 @@ func TestVerifyNewEvent(t *testing.T) {
 }
 
 func TestVerifyChain(t *testing.T) {
+	t.Run("ValidChain", testVerifyChainValidChain)
+	t.Run("Tamper", testVerifyChainTamper)
+}
+
+func testVerifyChainValidChain(t *testing.T) {
 	var chainSize = 10
 	t.Logf("\tGiven new chain of size %v with unique events", chainSize)
 	c := audit.NewEventChain(chainSize)
@@ -95,7 +100,7 @@ func TestVerifyChain(t *testing.T) {
 
 }
 
-func TestVerifyChainTamper(t *testing.T) {
+func testVerifyChainTamper(t *testing.T) {
 	newChain := func(n int) audit.EventChain {
 		c := audit.NewEventChain(n)
 		tenantID := uuid.New()
@@ -111,36 +116,36 @@ func TestVerifyChainTamper(t *testing.T) {
 		name   string
 		tamper func(c audit.EventChain) audit.EventChain
 	}{
-		{"tampered last event", func(c audit.EventChain) audit.EventChain {
+		{"TamperedLastEvent", func(c audit.EventChain) audit.EventChain {
 			c.Events[len(c.Events)-1].Action = "project.delete"
 			return c
 		}},
-		{"tampered middle event", func(c audit.EventChain) audit.EventChain {
+		{"TamperedMiddleEvent", func(c audit.EventChain) audit.EventChain {
 			c.Events[1].Action = "project.delete"
 			return c
 		}},
-		{"reordered events", func(c audit.EventChain) audit.EventChain {
+		{"ReorderedEvents", func(c audit.EventChain) audit.EventChain {
 			c.Events[0], c.Events[1] = c.Events[1], c.Events[0]
 			return c
 		}},
-		{"first event dropped", func(c audit.EventChain) audit.EventChain {
+		{"FirstEventDropped", func(c audit.EventChain) audit.EventChain {
 			c.Events = c.Events[1:]
 			return c
 		}},
-		{"middle event dropped", func(c audit.EventChain) audit.EventChain {
+		{"MiddleEventDropped", func(c audit.EventChain) audit.EventChain {
 			c.Events = append(c.Events[:1], c.Events[2:]...)
 			return c
 		}},
-		{"all events stripped", func(c audit.EventChain) audit.EventChain {
+		{"AllEventsStripped", func(c audit.EventChain) audit.EventChain {
 			c.Events = nil
 			return c
 		}},
-		{"foreign chain spliced in wholesale", func(c audit.EventChain) audit.EventChain {
+		{"ForeignChainSplicedInWholesale", func(c audit.EventChain) audit.EventChain {
 			other := newChain(3)
 			c.Events = other.Events
 			return c
 		}},
-		{"foreign tenant's event appended", func(c audit.EventChain) audit.EventChain {
+		{"ForeignTenantsEventAppended", func(c audit.EventChain) audit.EventChain {
 			e := c.Events[len(c.Events)-1]
 			e.TenantID = uuid.New()
 			c.Events = append(c.Events, e)

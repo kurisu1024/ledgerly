@@ -17,7 +17,15 @@ func openCounterFile(t *testing.T) *os.File {
 	return f
 }
 
-func TestCounter_FreshFileReadsZero(t *testing.T) {
+func TestCounter(t *testing.T) {
+	t.Run("FreshFileReadsZero", testCounterFreshFileReadsZero)
+	t.Run("LastWriteWinsIncludingLowerValues", testCounterLastWriteWinsIncludingLowerValues)
+	t.Run("TornWriteResumesFromPreviousDurableValue", testCounterTornWriteResumesFromPreviousDurableValue)
+	t.Run("GarbledFileFailsLoudly", testCounterGarbledFileFailsLoudly)
+	t.Run("ShortPartialFileFailsLoudly", testCounterShortPartialFileFailsLoudly)
+}
+
+func testCounterFreshFileReadsZero(t *testing.T) {
 	f := openCounterFile(t)
 
 	got, err := ledgerly.ReadCounter(f)
@@ -25,7 +33,7 @@ func TestCounter_FreshFileReadsZero(t *testing.T) {
 	require.Equal(t, uint64(0), got, "expected a genuinely-empty counter file to read as 0, got %d", got)
 }
 
-func TestCounter_LastWriteWins_IncludingLowerValues(t *testing.T) {
+func testCounterLastWriteWinsIncludingLowerValues(t *testing.T) {
 	// The buffer cursor legitimately rewinds (reset to 0 on compaction), so
 	// the counter must return the LAST durably written value, not the max.
 	f := openCounterFile(t)
@@ -39,7 +47,7 @@ func TestCounter_LastWriteWins_IncludingLowerValues(t *testing.T) {
 	}
 }
 
-func TestCounter_TornWrite_ResumesFromPreviousDurableValue(t *testing.T) {
+func testCounterTornWriteResumesFromPreviousDurableValue(t *testing.T) {
 	// A torn write may leave the slot being written garbled — including as
 	// a plausible-looking smaller decimal. The checksum must reject it and
 	// the read must fall back to the other slot's (previous, safe) value,
@@ -64,7 +72,7 @@ func TestCounter_TornWrite_ResumesFromPreviousDurableValue(t *testing.T) {
 	require.Equal(t, uint64(1000), got, "expected the previous durable value 1000 after a torn write, got %d", got)
 }
 
-func TestCounter_GarbledFileFailsLoudly(t *testing.T) {
+func testCounterGarbledFileFailsLoudly(t *testing.T) {
 	f := openCounterFile(t)
 	_, err := f.WriteAt([]byte("total garbage, definitely not a counter record\n"), 0)
 	require.NoError(t, err, "seeding garbage: %v", err)
@@ -73,7 +81,7 @@ func TestCounter_GarbledFileFailsLoudly(t *testing.T) {
 	require.Error(t, err, "expected a non-empty counter file with no valid slot to fail loudly, got nil error")
 }
 
-func TestCounter_ShortPartialFileFailsLoudly(t *testing.T) {
+func testCounterShortPartialFileFailsLoudly(t *testing.T) {
 	f := openCounterFile(t)
 	_, err := f.WriteAt([]byte("0000000000"), 0)
 	require.NoError(t, err, "seeding partial slot: %v", err)
@@ -82,7 +90,7 @@ func TestCounter_ShortPartialFileFailsLoudly(t *testing.T) {
 	require.Error(t, err, "expected a short, partial counter file to fail loudly, got nil error")
 }
 
-func TestSequencer_CorruptReservationFile_FailsLoudlyOnOpen(t *testing.T) {
+func TestSequencerCorruptReservationFileFailsLoudlyOnOpen(t *testing.T) {
 	dir := t.TempDir()
 	err := os.WriteFile(filepath.Join(dir, ledgerly.SeqReserveFile), []byte("87 bogus bytes pretending to be a reservation"), 0o600)
 	require.NoError(t, err, "seeding corrupt reservation file: %v", err)
@@ -92,7 +100,7 @@ func TestSequencer_CorruptReservationFile_FailsLoudlyOnOpen(t *testing.T) {
 		"expected openSequencer to fail loudly on a corrupt reservation file (a silent rewind would duplicate sequence numbers), got nil error")
 }
 
-func TestBuffer_CorruptCursorFile_FailsLoudlyOnOpen(t *testing.T) {
+func TestBufferCorruptCursorFileFailsLoudlyOnOpen(t *testing.T) {
 	dir := t.TempDir()
 	err := os.WriteFile(filepath.Join(dir, ledgerly.CursorFile), []byte("not a cursor"), 0o600)
 	require.NoError(t, err, "seeding corrupt cursor file: %v", err)

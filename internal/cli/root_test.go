@@ -9,16 +9,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestConnectionServerURLPrecedence(t *testing.T) {
+func TestConnection(t *testing.T) {
+	t.Run("ServerURLPrecedence", testConnectionServerURLPrecedence)
+	t.Run("TokenPrecedence", testConnectionTokenPrecedence)
+}
+
+func testConnectionServerURLPrecedence(t *testing.T) {
 	tests := []struct {
 		name string
 		flag string
 		env  string
 		want string
 	}{
-		{"flag wins over env", "https://flag.example", "https://env.example", "https://flag.example"},
-		{"env used when flag empty", "", "https://env.example", "https://env.example"},
-		{"empty when neither set", "", "", ""},
+		{"FlagWinsOverEnv", "https://flag.example", "https://env.example", "https://flag.example"},
+		{"EnvUsedWhenFlagEmpty", "", "https://env.example", "https://env.example"},
+		{"EmptyWhenNeitherSet", "", "", ""},
 	}
 
 	for _, tt := range tests {
@@ -30,16 +35,16 @@ func TestConnectionServerURLPrecedence(t *testing.T) {
 	}
 }
 
-func TestConnectionTokenPrecedence(t *testing.T) {
+func testConnectionTokenPrecedence(t *testing.T) {
 	tests := []struct {
 		name string
 		flag string
 		env  string
 		want string
 	}{
-		{"flag wins over env", "flag-token", "env-token", "flag-token"},
-		{"env used when flag empty", "", "env-token", "env-token"},
-		{"empty when neither set", "", "", ""},
+		{"FlagWinsOverEnv", "flag-token", "env-token", "flag-token"},
+		{"EnvUsedWhenFlagEmpty", "", "env-token", "env-token"},
+		{"EmptyWhenNeitherSet", "", "", ""},
 	}
 
 	for _, tt := range tests {
@@ -51,7 +56,12 @@ func TestConnectionTokenPrecedence(t *testing.T) {
 	}
 }
 
-func TestRootCmdUnknownCommand(t *testing.T) {
+func TestRootCmd(t *testing.T) {
+	t.Run("UnknownCommand", testRootCmdUnknownCommand)
+	t.Run("RegistersSubcommands", testRootCmdRegistersSubcommands)
+}
+
+func testRootCmdUnknownCommand(t *testing.T) {
 	root := cli.NewRootCmd(cli.DefaultDeps())
 	root.SetArgs([]string{"bogus-command"})
 
@@ -62,7 +72,7 @@ func TestRootCmdUnknownCommand(t *testing.T) {
 	require.Error(t, root.Execute(), "expected usage error for unknown command, got nil")
 }
 
-func TestRootCmdRegistersSubcommands(t *testing.T) {
+func testRootCmdRegistersSubcommands(t *testing.T) {
 	root := cli.NewRootCmd(cli.DefaultDeps())
 	want := []string{"token", "events", "export", "verify"}
 

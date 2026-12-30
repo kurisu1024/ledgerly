@@ -32,6 +32,11 @@ func fixedNow(t time.Time) func() time.Time {
 }
 
 func TestTokenCommand(t *testing.T) {
+	t.Run("PrintsToken", testTokenCommandPrintsToken)
+	t.Run("RejectsExcessiveTTL", testTokenCommandRejectsExcessiveTTL)
+}
+
+func testTokenCommandPrintsToken(t *testing.T) {
 	now := time.Date(2026, 7, 3, 12, 0, 0, 0, time.UTC)
 	tenantID := uuid.New().String()
 
@@ -71,7 +76,7 @@ func TestTokenCommand(t *testing.T) {
 	assert.Equal(t, want, got, "claims.exp - claims.iat = %d, want %d (--ttl 2h)", got, want)
 }
 
-func TestTokenCommandRejectsExcessiveTTL(t *testing.T) {
+func testTokenCommandRejectsExcessiveTTL(t *testing.T) {
 	_, stderr, err := execToken(t, cli.Deps{Now: fixedNow(time.Now())}, "--ttl", "25h")
 	require.Error(t, err, "expected --ttl 25h to be rejected")
 	assert.False(t, !strings.Contains(strings.ToLower(err.Error()+stderr), "ttl") &&

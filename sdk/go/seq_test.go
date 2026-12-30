@@ -11,7 +11,15 @@ import (
 
 const testBlockSize = 8
 
-func TestSequencer_FreshDir_StartsAtOne(t *testing.T) {
+func TestSequencer(t *testing.T) {
+	t.Run("FreshDirStartsAtOne", testSequencerFreshDirStartsAtOne)
+	t.Run("SequentialAllocIncrements", testSequencerSequentialAllocIncrements)
+	t.Run("CleanCloseExactResume", testSequencerCleanCloseExactResume)
+	t.Run("CrashResumeGapBoundedByBlockSize", testSequencerCrashResumeGapBoundedByBlockSize)
+	t.Run("ConcurrentAllocNoDuplicates", testSequencerConcurrentAllocNoDuplicates)
+}
+
+func testSequencerFreshDirStartsAtOne(t *testing.T) {
 	dir := t.TempDir()
 
 	s, err := ledgerly.OpenSequencer(dir, testBlockSize)
@@ -22,7 +30,7 @@ func TestSequencer_FreshDir_StartsAtOne(t *testing.T) {
 	require.Equal(t, uint64(1), got, "expected the first sequence number on a fresh dir to be 1, got %d", got)
 }
 
-func TestSequencer_SequentialAlloc_Increments(t *testing.T) {
+func testSequencerSequentialAllocIncrements(t *testing.T) {
 	dir := t.TempDir()
 	s, err := ledgerly.OpenSequencer(dir, testBlockSize)
 	require.NoError(t, err, "openSequencer: %v", err)
@@ -38,7 +46,7 @@ func TestSequencer_SequentialAlloc_Increments(t *testing.T) {
 	}
 }
 
-func TestSequencer_CleanClose_ExactResume(t *testing.T) {
+func testSequencerCleanCloseExactResume(t *testing.T) {
 	dir := t.TempDir()
 	s, err := ledgerly.OpenSequencer(dir, testBlockSize)
 	require.NoError(t, err, "openSequencer: %v", err)
@@ -58,7 +66,7 @@ func TestSequencer_CleanClose_ExactResume(t *testing.T) {
 	require.Equal(t, last+1, got, "expected exact resume at %d after a clean close, got %d", last+1, got)
 }
 
-func TestSequencer_CrashResume_GapBoundedByBlockSize(t *testing.T) {
+func testSequencerCrashResumeGapBoundedByBlockSize(t *testing.T) {
 	dir := t.TempDir()
 	s, err := ledgerly.OpenSequencer(dir, testBlockSize)
 	require.NoError(t, err, "openSequencer: %v", err)
@@ -83,7 +91,7 @@ func TestSequencer_CrashResume_GapBoundedByBlockSize(t *testing.T) {
 		"expected the crash-resume gap to be bounded by the reservation block size %d, got gap %d (resumed at %d, last %d)", testBlockSize, gap, got, last)
 }
 
-func TestSequencer_ConcurrentAlloc_NoDuplicates(t *testing.T) {
+func testSequencerConcurrentAllocNoDuplicates(t *testing.T) {
 	dir := t.TempDir()
 	s, err := ledgerly.OpenSequencer(dir, testBlockSize)
 	require.NoError(t, err, "openSequencer: %v", err)

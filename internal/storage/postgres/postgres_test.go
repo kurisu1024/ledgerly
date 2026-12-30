@@ -44,7 +44,7 @@ func multiEventChain(tenantID uuid.UUID, n int) audit.EventChain {
 	return chain
 }
 
-func TestWriteFetchBlock_RoundTrip(t *testing.T) {
+func TestWriteFetchBlockRoundTrip(t *testing.T) {
 	pool := newTestPool(t)
 	store := postgres.New(pool)
 	ctx := context.Background()
@@ -72,7 +72,7 @@ func TestWriteFetchBlock_RoundTrip(t *testing.T) {
 	}
 }
 
-func TestFetchBlock_OtherTenant_NotFound(t *testing.T) {
+func TestFetchBlockOtherTenantNotFound(t *testing.T) {
 	pool := newTestPool(t)
 	store := postgres.New(pool)
 	ctx := context.Background()
@@ -88,7 +88,13 @@ func TestFetchBlock_OtherTenant_NotFound(t *testing.T) {
 	require.Error(t, err, "expected FetchBlock to fail for tenant B fetching tenant A's block, got nil error")
 }
 
-func TestFetchBlocks_TenantScoped(t *testing.T) {
+func TestFetchBlocks(t *testing.T) {
+	t.Run("TenantScoped", testFetchBlocksTenantScoped)
+	t.Run("ByIDsAndLimit", testFetchBlocksByIDsAndLimit)
+	t.Run("ByIDOtherTenantEmpty", testFetchBlocksByIDOtherTenantEmpty)
+}
+
+func testFetchBlocksTenantScoped(t *testing.T) {
 	pool := newTestPool(t)
 	store := postgres.New(pool)
 	ctx := context.Background()
@@ -117,7 +123,7 @@ func TestFetchBlocks_TenantScoped(t *testing.T) {
 	require.Len(t, blocksB, 1, "expected 1 block for tenant B, got %d", len(blocksB))
 }
 
-func TestFetchBlocks_ByIDsAndLimit(t *testing.T) {
+func testFetchBlocksByIDsAndLimit(t *testing.T) {
 	pool := newTestPool(t)
 	store := postgres.New(pool)
 	ctx := context.Background()
@@ -149,7 +155,7 @@ func TestFetchBlocks_ByIDsAndLimit(t *testing.T) {
 
 // A fetch by block ID never returns another tenant's block
 // (docs/go-guide.md, section 9).
-func TestFetchBlocksByIDOtherTenantEmpty(t *testing.T) {
+func testFetchBlocksByIDOtherTenantEmpty(t *testing.T) {
 	pool := newTestPool(t)
 	store := postgres.New(pool)
 	ctx := context.Background()
@@ -179,7 +185,7 @@ func TestFetchBlocksByIDOtherTenantEmpty(t *testing.T) {
 	assert.Equal(t, chainB.ID, mixed[0].ID)
 }
 
-func TestWriteBlock_DuplicateChainRejected(t *testing.T) {
+func TestWriteBlockDuplicateChainRejected(t *testing.T) {
 	pool := newTestPool(t)
 	store := postgres.New(pool)
 	ctx := context.Background()
@@ -194,11 +200,11 @@ func TestWriteBlock_DuplicateChainRejected(t *testing.T) {
 		"expected a second WriteBlock for the same chain ID to be rejected, got nil error")
 }
 
-// TestImmutability_UpdateDeleteRaise exercises db/schema.sql's forbid_mutation
+// TestImmutabilityUpdateDeleteRaise exercises db/schema.sql's forbid_mutation
 // triggers directly against a seeded row — it does not go through Storage,
 // so it validates the schema itself independent of the Go implementation's
 // state.
-func TestImmutability_UpdateDeleteRaise(t *testing.T) {
+func TestImmutabilityUpdateDeleteRaise(t *testing.T) {
 	pool := newTestPool(t)
 	ctx := context.Background()
 

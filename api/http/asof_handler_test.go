@@ -101,10 +101,20 @@ func groupByChain(t *testing.T, decoded []Event) map[string]audit.EventChain {
 	return groups
 }
 
-// TestExportEvents_AsOf_NoParamByteIdentical pins that omitting as-of leaves
+func TestExportEventsAsOf(t *testing.T) {
+	t.Run("NoParamByteIdentical", testExportEventsAsOfNoParamByteIdentical)
+	t.Run("MalformedReturns400", testExportEventsAsOfMalformedReturns400)
+	t.Run("MultiBlockCut", testExportEventsAsOfMultiBlockCut)
+	t.Run("BlockIDComposition", testExportEventsAsOfBlockIDComposition)
+	t.Run("Unauthorized", testExportEventsAsOfUnauthorized)
+	t.Run("TenantIsolation", testExportEventsAsOfTenantIsolation)
+	t.Run("FlushContract", testExportEventsAsOfFlushContract)
+}
+
+// TestExportEventsAsOf/NoParamByteIdentical pins that omitting as-of leaves
 // the export response exactly as it is today — the regression guard for
 // issue #20's composition with the existing endpoint.
-func TestExportEvents_AsOf_NoParamByteIdentical(t *testing.T) {
+func testExportEventsAsOfNoParamByteIdentical(t *testing.T) {
 	t.Log("\tGiven a server with one stored chain")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -134,9 +144,9 @@ func TestExportEvents_AsOf_NoParamByteIdentical(t *testing.T) {
 	t.Logf("\t%s\tNo-param export is byte-identical\n", pass)
 }
 
-// TestExportEvents_AsOf_MalformedReturns400 pins the fixed 400 contract for
+// TestExportEventsAsOf/MalformedReturns400 pins the fixed 400 contract for
 // an unparseable as-of value, with no reflected input in the error body.
-func TestExportEvents_AsOf_MalformedReturns400(t *testing.T) {
+func testExportEventsAsOfMalformedReturns400(t *testing.T) {
 	t.Log("\tGiven a server")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -161,10 +171,10 @@ func TestExportEvents_AsOf_MalformedReturns400(t *testing.T) {
 	t.Logf("\t%s\tMalformed as-of correctly rejected with fixed error string\n", pass)
 }
 
-// TestExportEvents_AsOf_MultiBlockCut verifies that as-of cuts each stored
+// TestExportEventsAsOf/MultiBlockCut verifies that as-of cuts each stored
 // chain independently, and that every returned chain re-verifies as a valid
 // prefix from the response DTOs alone.
-func TestExportEvents_AsOf_MultiBlockCut(t *testing.T) {
+func testExportEventsAsOfMultiBlockCut(t *testing.T) {
 	t.Log("\tGiven two chains for the same tenant with different timelines")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -213,9 +223,9 @@ func TestExportEvents_AsOf_MultiBlockCut(t *testing.T) {
 	t.Logf("\t%s\tMulti-block as-of cut correct and each prefix independently verifiable\n", pass)
 }
 
-// TestExportEvents_AsOf_BlockIDComposition verifies as-of composes with the
+// TestExportEventsAsOf/BlockIDComposition verifies as-of composes with the
 // existing blockID filter rather than being ignored by it.
-func TestExportEvents_AsOf_BlockIDComposition(t *testing.T) {
+func testExportEventsAsOfBlockIDComposition(t *testing.T) {
 	t.Log("\tGiven two chains for the same tenant")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -258,9 +268,9 @@ func TestExportEvents_AsOf_BlockIDComposition(t *testing.T) {
 	t.Logf("\t%s\tblockID and as-of composed correctly\n", pass)
 }
 
-// TestExportEvents_AsOf_Unauthorized locks in that as-of does not bypass the
+// TestExportEventsAsOf/Unauthorized locks in that as-of does not bypass the
 // existing auth requirement.
-func TestExportEvents_AsOf_Unauthorized(t *testing.T) {
+func testExportEventsAsOfUnauthorized(t *testing.T) {
 	t.Log("\tGiven a server")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -280,9 +290,9 @@ func TestExportEvents_AsOf_Unauthorized(t *testing.T) {
 	t.Logf("\t%s\tas-of export correctly requires authorization\n", pass)
 }
 
-// TestExportEvents_AsOf_TenantIsolation verifies that as-of cutting never
+// TestExportEventsAsOf/TenantIsolation verifies that as-of cutting never
 // leaks another tenant's events, and correctly cuts each tenant's own chain.
-func TestExportEvents_AsOf_TenantIsolation(t *testing.T) {
+func testExportEventsAsOfTenantIsolation(t *testing.T) {
 	t.Log("\tGiven two tenants each with their own chain")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -324,10 +334,10 @@ func TestExportEvents_AsOf_TenantIsolation(t *testing.T) {
 	t.Logf("\t%s\tas-of cut respected tenant isolation\n", pass)
 }
 
-// TestExportEvents_AsOf_FlushContract pins that as-of still only sees
+// TestExportEventsAsOf/FlushContract pins that as-of still only sees
 // flushed blocks — the 202-accepted-but-unflushed contract must hold
 // regardless of the as-of parameter.
-func TestExportEvents_AsOf_FlushContract(t *testing.T) {
+func testExportEventsAsOfFlushContract(t *testing.T) {
 	t.Log("\tGiven a server with a long flush interval")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
