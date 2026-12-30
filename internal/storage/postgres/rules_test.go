@@ -22,7 +22,14 @@ func newTestRule(tenantID uuid.UUID) domainrules.Rule {
 	}
 }
 
-func TestRules_MutateCommitRoundTrip(t *testing.T) {
+func TestRules(t *testing.T) {
+	t.Run("MutateCommitRoundTrip", testRulesMutateCommitRoundTrip)
+	t.Run("MutateAbortsOnFnError", testRulesMutateAbortsOnFnError)
+	t.Run("CrossTenantNotFound", testRulesCrossTenantNotFound)
+	t.Run("ConcurrentFreshTenantCreatesSerialize", testRulesConcurrentFreshTenantCreatesSerialize)
+}
+
+func testRulesMutateCommitRoundTrip(t *testing.T) {
 	pool := newTestPool(t)
 	store := postgres.NewRules(pool)
 	ctx := context.Background()
@@ -48,7 +55,7 @@ func TestRules_MutateCommitRoundTrip(t *testing.T) {
 	require.Equal(t, rule.EventType, fetched.EventType, "GetRule returned unexpected rule: %+v", fetched)
 }
 
-func TestRules_MutateAbortsOnFnError(t *testing.T) {
+func testRulesMutateAbortsOnFnError(t *testing.T) {
 	pool := newTestPool(t)
 	store := postgres.NewRules(pool)
 	ctx := context.Background()
@@ -72,7 +79,7 @@ func TestRules_MutateAbortsOnFnError(t *testing.T) {
 	require.Equal(t, original.ID, got[0].ID, "expected store unchanged after aborted mutation, got %+v", got)
 }
 
-func TestRules_CrossTenantNotFound(t *testing.T) {
+func testRulesCrossTenantNotFound(t *testing.T) {
 	pool := newTestPool(t)
 	store := postgres.NewRules(pool)
 	ctx := context.Background()
@@ -94,12 +101,12 @@ func TestRules_CrossTenantNotFound(t *testing.T) {
 	require.Empty(t, gotB, "expected tenant B to see no rules, got %+v", gotB)
 }
 
-// TestRules_ConcurrentFreshTenantCreatesSerialize pins the per-tenant
+// TestRules/ConcurrentFreshTenantCreatesSerialize pins the per-tenant
 // pg_advisory_xact_lock: for a brand-new tenant with zero existing rows,
 // `SELECT ... FOR UPDATE` locks nothing, so without an explicit advisory
 // lock, concurrent MutateRules calls would race read-modify-write and lose
 // updates. Every one of n concurrent creates must land.
-func TestRules_ConcurrentFreshTenantCreatesSerialize(t *testing.T) {
+func testRulesConcurrentFreshTenantCreatesSerialize(t *testing.T) {
 	pool := newTestPool(t)
 	store := postgres.NewRules(pool)
 	ctx := context.Background()
