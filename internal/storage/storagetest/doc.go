@@ -6,6 +6,7 @@
 // test that is true for one backend only stays in that backend's package.
 //
 // Every block the suite writes holds at least one event, and no block ID is
-// written twice. The backends differ outside those limits, and the interface
-// does not say which of them is right.
+// written twice. Outside those limits the backends differ, and the interface
+// does not say which of them is right. This is not a full list of their
+// differences: a rule that no case here checks may hold for one backend only.
 package storagetest

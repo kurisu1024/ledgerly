@@ -3,6 +3,7 @@ package storagetest
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -71,8 +72,16 @@ func newBlock(tenantID uuid.UUID) storage.Block {
 func writeBlock(t *testing.T, store storage.Storage, tenantID uuid.UUID) storage.Block {
 	t.Helper()
 	block := newBlock(tenantID)
-	require.NoError(t, store.WriteBlock(context.Background(), tenantID, block))
+	storeBlock(t, store, tenantID, block)
 	return block
+}
+
+// storeBlock gives the store its own copy of the events. A store that
+// changes them in place then differs from the block the case compares with.
+func storeBlock(t *testing.T, store storage.Storage, tenantID uuid.UUID, block storage.Block) {
+	t.Helper()
+	block.Chain.Events = slices.Clone(block.Chain.Events)
+	require.NoError(t, store.WriteBlock(context.Background(), tenantID, block))
 }
 
 func blockIDs(blocks []storage.Block) []uuid.UUID {
@@ -111,19 +120,21 @@ func (s storageSuite) testWriteBlockTenantArgumentWins(t *testing.T) {
 // hash and the nanoseconds of OccurredAt, which the hash is computed over.
 func (s storageSuite) testFetchBlockReturnsWrittenBlock(t *testing.T) {
 	store := s.newStore(t)
-	ctx := context.Background()
 	tenantID := uuid.New()
 
-	block := newBlock(tenantID)
-	require.NoError(t, store.WriteBlock(ctx, tenantID, block))
+	// The server writes each chain in a block with the chain's own ID.
+	serverBlock := newBlock(tenantID)
+	serverBlock.ID = serverBlock.Chain.ID
 
-	got, err := store.FetchBlock(ctx, tenantID, block.ID)
-	require.NoError(t, err)
+	for _, block := range []storage.Block{newBlock(tenantID), serverBlock} {
+		storeBlock(t, store, tenantID, block)
 
-	assert.Equal(t, block.ID, got.ID)
-	assert.Equal(t, tenantID, got.TenantID)
-	assert.True(t, audit.VerifyChain(got.Chain), "the fetched chain does not verify")
-	assert.Equal(t, block.Chain, got.Chain)
+		got, err := store.FetchBlock(context.Background(), tenantID, block.ID)
+		require.NoError(t, err)
+
+		assert.Equal(t, block, got)
+		assert.True(t, audit.VerifyChain(got.Chain), "the fetched chain does not verify")
+	}
 }
 
 // A block ID that the tenant does not hold is an error, for a tenant with
@@ -214,27 +225,27 @@ func (s storageSuite) testFetchBlocksByIDs(t *testing.T) {
 	assert.Equal(t, ids[:1], blockIDs(withUnknown))
 }
 
-// Limit caps the number of blocks, with and without BlockIDs. Which blocks
-// are returned is not checked: the interface does not state an order.
+// Limit caps the number of blocks, with and without BlockIDs, and each block
+// comes back whole. Which blocks are returned is not checked: the interface does not state an order.
 func (s storageSuite) testFetchBlocksLimit(t *testing.T) {
 	store := s.newStore(t)
 	ctx := context.Background()
 	tenantID := uuid.New()
 
-	var ids []uuid.UUID
+	var written []storage.Block
 	for range 3 {
-		ids = append(ids, writeBlock(t, store, tenantID).ID)
+		written = append(written, writeBlock(t, store, tenantID))
 	}
 
 	limited, err := store.FetchBlocks(ctx, tenantID, storage.FetchOptions{Limit: 1})
 	require.NoError(t, err)
 	require.Len(t, limited, 1)
-	assert.Contains(t, ids, limited[0].ID)
+	assert.Contains(t, written, limited[0])
 
-	limitedByID, err := store.FetchBlocks(ctx, tenantID, storage.FetchOptions{BlockIDs: ids, Limit: 2})
+	limitedByID, err := store.FetchBlocks(ctx, tenantID, storage.FetchOptions{BlockIDs: blockIDs(written), Limit: 2})
 	require.NoError(t, err)
 	require.Len(t, limitedByID, 2)
-	assert.Subset(t, ids, blockIDs(limitedByID))
+	assert.Subset(t, written, limitedByID)
 }
 
 // A fetch by block ID never returns another tenant's block

@@ -97,7 +97,7 @@ func (s ruleStoreSuite) testGetRuleOtherTenantNotFound(t *testing.T) {
 	ctx := context.Background()
 	tenantA, tenantB := uuid.New(), uuid.New()
 	ruleA := addRule(t, store, tenantA)
-	addRule(t, store, tenantB)
+	ruleB := addRule(t, store, tenantB)
 
 	got, err := store.GetRule(ctx, tenantA, ruleA.ID)
 	require.NoError(t, err, "tenant A cannot get its own rule, so the cases below prove nothing")
@@ -105,6 +105,11 @@ func (s ruleStoreSuite) testGetRuleOtherTenantNotFound(t *testing.T) {
 
 	_, err = store.GetRule(ctx, tenantB, ruleA.ID)
 	assert.Error(t, err, "tenant B, which holds a rule of its own, got tenant A's rule")
+
+	// Rule B was written last, so this fails for a store that keeps the
+	// last written rules without their tenant.
+	_, err = store.GetRule(ctx, tenantA, ruleB.ID)
+	assert.Error(t, err, "tenant A got tenant B's rule, which was written last")
 
 	_, err = store.GetRule(ctx, uuid.New(), ruleA.ID)
 	assert.Error(t, err, "a tenant that holds no rule got tenant A's rule")
