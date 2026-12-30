@@ -83,7 +83,14 @@ func signJWT(claims jwt.MapClaims) string {
 	return s
 }
 
-func TestEndToEnd_CreateAndExportEvents(t *testing.T) {
+func TestEndToEnd(t *testing.T) {
+	t.Run("CreateAndExportEvents", testEndToEndCreateAndExportEvents)
+	t.Run("MultipleTenants", testEndToEndMultipleTenants)
+	t.Run("GracefulShutdown", testEndToEndGracefulShutdown)
+	t.Run("RuleLifecycleChained", testEndToEndRuleLifecycleChained)
+}
+
+func testEndToEndCreateAndExportEvents(t *testing.T) {
 	t.Log("\tGiven an HTTP server with worker and in-memory storage")
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -171,7 +178,7 @@ func TestEndToEnd_CreateAndExportEvents(t *testing.T) {
 	}
 }
 
-func TestEndToEnd_MultipleTenants(t *testing.T) {
+func testEndToEndMultipleTenants(t *testing.T) {
 	t.Log("\tGiven an HTTP server with worker")
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -250,7 +257,7 @@ func TestEndToEnd_MultipleTenants(t *testing.T) {
 	}
 }
 
-func TestEndToEnd_GracefulShutdown(t *testing.T) {
+func testEndToEndGracefulShutdown(t *testing.T) {
 	t.Log("\tGiven an HTTP server with pending events")
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -313,11 +320,11 @@ func TestEndToEnd_GracefulShutdown(t *testing.T) {
 	}
 }
 
-// TestEndToEnd_RuleLifecycleChained exercises the full ADR-0002 contract:
+// TestEndToEnd/RuleLifecycleChained exercises the full ADR-0002 contract:
 // create, update, and delete a rule, flush the worker, export the tenant's
 // events, and verify each mutation landed as its own chained audit event
 // with the chain still verifying end to end.
-func TestEndToEnd_RuleLifecycleChained(t *testing.T) {
+func testEndToEndRuleLifecycleChained(t *testing.T) {
 	t.Log("\tGiven an HTTP server with rule and event storage")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

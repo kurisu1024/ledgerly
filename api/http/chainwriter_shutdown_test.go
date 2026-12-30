@@ -52,7 +52,12 @@ func (s *ctxRespectingStorage) blockCount() int {
 
 var _ storage.Storage = (*ctxRespectingStorage)(nil)
 
-// TestChainWriter_SurvivesParentContextCancellation pins the latent bug from
+func TestChainWriter(t *testing.T) {
+	t.Run("SurvivesParentContextCancellation", testChainWriterSurvivesParentContextCancellation)
+	t.Run("ShutdownFlushIsBounded", testChainWriterShutdownFlushIsBounded)
+}
+
+// TestChainWriter/SurvivesParentContextCancellation pins the latent bug from
 // issue #25 step 5: ChainWriter is built from the caller's run ctx
 // (api/http/http.go), which service.Run cancels to begin shutdown. A
 // context-respecting backend's final drain-and-flush on shutdown then runs
@@ -62,7 +67,7 @@ var _ storage.Storage = (*ctxRespectingStorage)(nil)
 //
 // Currently FAILS: the buffered event is lost when the parent ctx is
 // cancelled before Close.
-func TestChainWriter_SurvivesParentContextCancellation(t *testing.T) {
+func testChainWriterSurvivesParentContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	store := &ctxRespectingStorage{}
@@ -121,13 +126,13 @@ func (s *hangingStorage) FetchBlocks(ctx context.Context, tenantID uuid.UUID, op
 
 var _ storage.Storage = (*hangingStorage)(nil)
 
-// TestChainWriter_ShutdownFlushIsBounded is the counterpart to the
+// TestChainWriter/ShutdownFlushIsBounded is the counterpart to the
 // survives-cancellation test above: decoupling the ChainWriter from the run
 // ctx (context.WithoutCancel) must not leave the shutdown flush unbounded.
 // With a hung Postgres at SIGTERM, WriteBlock would otherwise block forever
 // and the process never exits. Close must return within the configured
 // WriteTimeout, not hang.
-func TestChainWriter_ShutdownFlushIsBounded(t *testing.T) {
+func testChainWriterShutdownFlushIsBounded(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	logger, _ := zap.NewDevelopment()

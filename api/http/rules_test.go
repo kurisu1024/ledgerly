@@ -60,7 +60,15 @@ func newTestRule(eventType string) apirules.Rule {
 	}
 }
 
-func TestRulesCRUD_RoundTrip(t *testing.T) {
+func TestRules(t *testing.T) {
+	t.Run("CRUDRoundTrip", testRulesCRUDRoundTrip)
+	t.Run("CrossTenant404", testRulesCrossTenant404)
+	t.Run("ETagIfNoneMatch", testRulesETagIfNoneMatch)
+	t.Run("ChainedAuditEventOnCreate", testRulesChainedAuditEventOnCreate)
+	t.Run("PerTenantCap", testRulesPerTenantCap)
+}
+
+func testRulesCRUDRoundTrip(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -112,7 +120,7 @@ func TestRulesCRUD_RoundTrip(t *testing.T) {
 	t.Logf("\t%s\tFull CRUD round trip verified", pass)
 }
 
-func TestRules_CrossTenant_404(t *testing.T) {
+func testRulesCrossTenant404(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -146,7 +154,7 @@ func TestRules_CrossTenant_404(t *testing.T) {
 	t.Logf("\t%s\tCross-tenant rule access correctly 404s", pass)
 }
 
-func TestRules_ETag_IfNoneMatch(t *testing.T) {
+func testRulesETagIfNoneMatch(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -186,12 +194,17 @@ func TestRules_ETag_IfNoneMatch(t *testing.T) {
 	t.Logf("\t%s\tETag / If-None-Match semantics verified", pass)
 }
 
-// TestRuleMutation_QueueFull_503_StoreUnchanged pins the ADR-0002
+func TestRuleMutation(t *testing.T) {
+	t.Run("QueueFull503StoreUnchanged", testRuleMutationQueueFull503StoreUnchanged)
+	t.Run("OversizedBody413", testRuleMutationOversizedBody413)
+}
+
+// TestRuleMutation/QueueFull503StoreUnchanged pins the ADR-0002
 // invariant: a rule mutation is never accepted without its audit event.
 // The worker is stopped (by cancelling its context) so the queue's single
 // slot fills deterministically, forcing the handler's internal enqueue —
 // and therefore the whole mutation — to fail.
-func TestRuleMutation_QueueFull_503_StoreUnchanged(t *testing.T) {
+func testRuleMutationQueueFull503StoreUnchanged(t *testing.T) {
 	workerCtx, cancelWorker := context.WithCancel(context.Background())
 
 	cfg := testConfig()
@@ -301,12 +314,12 @@ func TestCreateRuleRejectedLeavesStoreSliceUnchanged(t *testing.T) {
 		"rejected rule %s (event type %q) was written into the store's slice", got.ID, got.EventType)
 }
 
-// TestRules_ChainedAuditEvent_OnCreate pins the ADR-0002 requirement that
+// TestRules/ChainedAuditEventOnCreate pins the ADR-0002 requirement that
 // every rule mutation is itself a chained audit event: actor is the JWT
 // subject, resource identifies the rule, metadata carries old/new
 // canonical JSON and the post-mutation ETag, and the resulting chain still
 // verifies.
-func TestRules_ChainedAuditEvent_OnCreate(t *testing.T) {
+func testRulesChainedAuditEventOnCreate(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -375,10 +388,10 @@ func doRawJSON(t *testing.T, server *apihttp.T, method, path string, tenantID uu
 	return w
 }
 
-// TestRuleMutation_OversizedBody_413 pins the issue #24 transport limit on
+// TestRuleMutation/OversizedBody413 pins the issue #24 transport limit on
 // rule mutations: bodies over 64 KiB are rejected with 413 before decoding,
 // the rule store is unchanged, and no audit event is chained.
-func TestRuleMutation_OversizedBody_413(t *testing.T) {
+func testRuleMutationOversizedBody413(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -441,10 +454,10 @@ func TestRuleMutation_OversizedBody_413(t *testing.T) {
 	t.Logf("\t%s\tOversized bodies rejected with 413, store and chain untouched", pass)
 }
 
-// TestRules_PerTenantCap pins the issue #24 rules-per-tenant cap: once a
+// TestRules/PerTenantCap pins the issue #24 rules-per-tenant cap: once a
 // tenant holds MaxRulesPerTenant rules, further creates fail with 409 and
 // the store stays at the cap.
-func TestRules_PerTenantCap(t *testing.T) {
+func testRulesPerTenantCap(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
