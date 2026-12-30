@@ -2,7 +2,7 @@
 
 This file lists where ledgerly's Go code departs from [go-guide.md](go-guide.md). It is the work list for bringing the old code in line. Each group is sized to become one issue and one pull request.
 
-Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and the Tiger table and totals were measured again on 2026-12-29, after the tests moved to external packages. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
+Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and the Tiger table and totals were measured again on 2026-12-29, after the tests moved to external packages. The Tiger numbers for the root module were measured again on 2026-12-30, after the storage suite was added. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
 
 **Limits for every conversion:** no hashed field, hash order or tenant check changes. Behaviour stays the same, and the tests that pass before the change pass after it.
 
@@ -10,16 +10,9 @@ Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and th
 
 A later group is easier when an earlier one is done.
 
-1. Tests: group 4. Tests through the public API make every later change safe to check.
-2. Construction and dependencies: groups 5 to 9.
-3. Errors: groups 10 and 11.
-4. Documentation: group 13.
-
-## Tests
-
-### 4. No shared storage suite (guide 8.6)
-
-`internal/storage/memory/memory_test.go` and `internal/storage/postgres/postgres_test.go` test the same interface with different cases. The memory tests check that another tenant's block is not found in a second copy of that case, written by hand for issue 50. They have no case for `Limit`, and none for `FetchBlocks` across tenants. The two `rules_test.go` files also test one interface with different cases.
+1. Construction and dependencies: groups 5 to 9.
+2. Errors: groups 10 and 11.
+3. Documentation: group 13.
 
 ## Construction and dependencies
 
@@ -84,7 +77,7 @@ Six bare `go` statements outside tests, and no package has a leak check.
 
 ### 13. No `doc.go`, and comments that repeat the code (guide 7.1, 7.2, 7.3)
 
-No package has a `doc.go`. The 42 production files hold 968 comment lines. Tiger's comment rule (TS-L14) reports 370 of them. The guide does not adopt that rule, so this number is a guide to where to look and not a target.
+Only `internal/storage/storagetest` has a `doc.go`. The 42 production files hold 968 comment lines. Tiger's comment rule (TS-L14) reports 393 of them. The guide does not adopt that rule, so this number is a guide to where to look and not a target.
 
 The warning about hash order has no test that fails when the order changes. Section 7.3 of the guide asks for that test before any comment about it is moved.
 
@@ -95,13 +88,13 @@ Tiger is advice. No group in this list covers these findings, unless a row says 
 | Rule | Root | SDK | What it reports |
 |---|---|---|---|
 | TS-N07 | 28 | 9 | Two adjacent parameters share a type, so a caller can swap them |
-| TS-S02, TS-V01 | 11 | 7 | A loop with no bound that Tiger can prove |
+| TS-S02, TS-V01 | 10 | 7 | A loop with no bound that Tiger can prove |
 | TS-E06 | 6 | 4 | A function with three or more results, or with a second result that is not an error or a bool |
-| TS-C05 | 6 | 2 | A channel operation outside a `select`, which shutdown cannot interrupt |
+| TS-C05 | 5 | 2 | A channel operation outside a `select`, which shutdown cannot interrupt |
 | TS-S18 | 4 | 0 | A direct `panic`. Two are in test helpers, and two are the ones in group 5 |
 | TS-D06, TS-D07 | 5 | 1 | A skipped test, or a kind of finding with no row in `tiger.budget.yaml` |
 | TS-L05 | 2 | 0 | A constructor declared before its type |
 | TS-T12 | 3 | 1 | A test file in the package it tests. All four are the `export_test.go` files, which guide 8.3 asks for |
-| Others | 0 | 10 | TS-T10, TS-N08, TS-S23, TS-S06, TS-S01, TS-C12, one to three each |
+| Others | 2 | 10 | TS-L15 and TS-L16 in the root module. TS-T10, TS-N08, TS-S23, TS-S06, TS-S01, TS-C12 in the SDK, one to three each |
 
-Totals from `tiger check ./...`: 368 in the root module and 219 in `sdk/go`.
+Totals from `tiger check ./...`: 392 in the root module and 219 in `sdk/go`.
