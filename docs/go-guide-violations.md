@@ -2,7 +2,7 @@
 
 This file lists where ledgerly's Go code departs from [go-guide.md](go-guide.md). It is the work list for bringing the old code in line. Each group is sized to become one issue and one pull request.
 
-Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and the Tiger table and totals were measured again on 2026-12-29, after the tests moved to external packages. The counts in group 3 were measured again on 2026-12-30. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
+Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and the Tiger table and totals were measured again on 2026-12-29, after the tests moved to external packages. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
 
 **Limits for every conversion:** no hashed field, hash order or tenant check changes. Behaviour stays the same, and the tests that pass before the change pass after it.
 
@@ -10,16 +10,12 @@ Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and th
 
 A later group is easier when an earlier one is done.
 
-1. Tests: groups 3 and 4. Tests through the public API make every later change safe to check.
+1. Tests: group 4. Tests through the public API make every later change safe to check.
 2. Construction and dependencies: groups 5 to 9.
 3. Errors: groups 10 and 11.
 4. Documentation: group 13.
 
 ## Tests
-
-### 3. Test names and grouping (guide 8.5)
-
-126 of 177 test functions have an underscore in their name, such as `TestFetchBlock_OtherTenant_NotFound` (`internal/storage/postgres/postgres_test.go:74`). Only 11 calls to `t.Run` exist.
 
 ### 4. No shared storage suite (guide 8.6)
 
