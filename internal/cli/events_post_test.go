@@ -11,6 +11,8 @@ import (
 
 	"github.com/kurisu1024/ledgerly/api/events"
 	"github.com/kurisu1024/ledgerly/internal/cli"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func execEvents(t *testing.T, deps cli.Deps, args ...string) (stdout, stderr string, err error) {
@@ -40,14 +42,12 @@ func TestEventsPostSuccess(t *testing.T) {
 	var gotBody map[string]any
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v1/events" || r.Method != http.MethodPost {
-			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
-		}
+		assert.Equal(t, "/v1/events", r.URL.Path, "unexpected request: %s %s", r.Method, r.URL.Path)
+		assert.Equal(t, http.MethodPost, r.Method, "unexpected request: %s %s", r.Method, r.URL.Path)
 		gotAuth = r.Header.Get("Authorization")
 		body, _ := io.ReadAll(r.Body)
-		if err := json.Unmarshal(body, &gotBody); err != nil {
-			t.Errorf("failed to unmarshal posted body: %v", err)
-		}
+		err := json.Unmarshal(body, &gotBody)
+		assert.NoError(t, err, "failed to unmarshal posted body: %v", err)
 		w.WriteHeader(http.StatusAccepted)
 		writeJSON(t, w, sampleEvent())
 	}))
@@ -57,27 +57,19 @@ func TestEventsPostSuccess(t *testing.T) {
 
 	stdout, _, err := execEvents(t, cli.Deps{HTTPClient: srv.Client()},
 		"post", "--server-url", srv.URL, "--token", "test-token", "--file", writeTempFile(t, payload))
-	if err != nil {
-		t.Fatalf("events post returned error: %v", err)
-	}
+	require.NoError(t, err, "events post returned error: %v", err)
 
-	if gotAuth != "Bearer test-token" {
-		t.Errorf("Authorization header = %q, want %q", gotAuth, "Bearer test-token")
-	}
-	if _, ok := gotBody["tenant-id"]; !ok {
-		t.Errorf("expected kebab-case %q key in posted body, got keys %v", "tenant-id", keysOf(gotBody))
-	}
-	if _, ok := gotBody["tenant_id"]; ok {
-		t.Errorf("posted body must not use snake_case tenant_id key")
-	}
+	assert.Equal(t, "Bearer test-token", gotAuth, "Authorization header = %q, want %q", gotAuth, "Bearer test-token")
+	assert.Contains(t, gotBody, "tenant-id",
+		"expected kebab-case %q key in posted body, got keys %v", "tenant-id", keysOf(gotBody))
+	assert.NotContains(t, gotBody, "tenant_id", "posted body must not use snake_case tenant_id key")
 
 	lower := strings.ToLower(stdout)
-	if !strings.Contains(lower, "accepted") {
-		t.Errorf("expected stdout to mention 'accepted', got %q", stdout)
-	}
-	if strings.Contains(lower, "persisted") || strings.Contains(lower, "stored") {
-		t.Errorf("stdout must not claim the event was persisted/stored (202 is async), got %q", stdout)
-	}
+	assert.Contains(t, lower, "accepted", "expected stdout to mention 'accepted', got %q", stdout)
+	assert.NotContains(t, lower, "persisted",
+		"stdout must not claim the event was persisted/stored (202 is async), got %q", stdout)
+	assert.NotContains(t, lower, "stored",
+		"stdout must not claim the event was persisted/stored (202 is async), got %q", stdout)
 }
 
 func TestEventsPostFromStdin(t *testing.T) {
@@ -96,12 +88,10 @@ func TestEventsPostFromStdin(t *testing.T) {
 	root.SetOut(&out)
 	root.SetErr(&errOut)
 
-	if err := root.Execute(); err != nil {
-		t.Fatalf("events post from stdin returned error: %v", err)
-	}
-	if !strings.Contains(strings.ToLower(out.String()), "accepted") {
-		t.Errorf("expected stdout to mention 'accepted', got %q", out.String())
-	}
+	err := root.Execute()
+	require.NoError(t, err, "events post from stdin returned error: %v", err)
+	assert.Contains(t, strings.ToLower(out.String()), "accepted",
+		"expected stdout to mention 'accepted', got %q", out.String())
 }
 
 func TestEventsPostQueueFull(t *testing.T) {
@@ -114,12 +104,8 @@ func TestEventsPostQueueFull(t *testing.T) {
 
 	_, stderr, err := execEvents(t, cli.Deps{HTTPClient: srv.Client()},
 		"post", "--server-url", srv.URL, "--token", "test-token", "--file", writeTempFile(t, payload))
-	if err == nil {
-		t.Fatalf("expected non-zero exit when server returns 503")
-	}
-	if stderr == "" && err.Error() == "" {
-		t.Fatalf("expected an error message on 503")
-	}
+	require.Error(t, err, "expected non-zero exit when server returns 503")
+	require.False(t, stderr == "" && err.Error() == "", "expected an error message on 503")
 }
 
 func TestEventsPostMissingTokenErrorsBeforeHTTP(t *testing.T) {
@@ -133,12 +119,8 @@ func TestEventsPostMissingTokenErrorsBeforeHTTP(t *testing.T) {
 
 	_, _, err := execEvents(t, cli.Deps{HTTPClient: srv.Client()},
 		"post", "--server-url", srv.URL, "--file", writeTempFile(t, payload))
-	if err == nil {
-		t.Fatalf("expected an error when no token is configured")
-	}
-	if called {
-		t.Fatalf("expected no HTTP request to be made when token is missing")
-	}
+	require.Error(t, err, "expected an error when no token is configured")
+	require.False(t, called, "expected no HTTP request to be made when token is missing")
 }
 
 func keysOf(m map[string]any) []string {

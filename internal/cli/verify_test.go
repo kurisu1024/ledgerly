@@ -6,13 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/kurisu1024/ledgerly/api/events"
 	"github.com/kurisu1024/ledgerly/internal/audit"
 	"github.com/kurisu1024/ledgerly/internal/cli"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 var verifyActor = map[string]string{"id": "user_1", "type": "user"}
@@ -57,9 +58,7 @@ func TestVerifyValidFileExitsZero(t *testing.T) {
 	payload, _ := json.Marshal(dtos)
 
 	_, stderr, code := execVerifyCmd(t, []string{writeTempFile(t, payload)}, nil)
-	if code != 0 {
-		t.Fatalf("expected exit 0 for a valid chain, got %d (stderr: %s)", code, stderr)
-	}
+	require.Equal(t, 0, code, "expected exit 0 for a valid chain, got %d (stderr: %s)", code, stderr)
 }
 
 func TestVerifyInterleavedMultiChainGroupsCorrectly(t *testing.T) {
@@ -74,17 +73,13 @@ func TestVerifyInterleavedMultiChainGroupsCorrectly(t *testing.T) {
 	payload, _ := json.Marshal(interleaved)
 
 	stdout, stderr, code := execVerifyCmd(t, []string{writeTempFile(t, payload), "-o", "json"}, nil)
-	if code != 0 {
-		t.Fatalf("expected exit 0 when both interleaved chains verify, got %d (stdout: %s, stderr: %s)", code, stdout, stderr)
-	}
+	require.Equal(t, 0, code,
+		"expected exit 0 when both interleaved chains verify, got %d (stdout: %s, stderr: %s)", code, stdout, stderr)
 
 	var results []cli.ChainVerifyResult
-	if err := json.Unmarshal([]byte(stdout), &results); err != nil {
-		t.Fatalf("failed to unmarshal -o json output: %v\noutput: %s", err, stdout)
-	}
-	if len(results) != 2 {
-		t.Fatalf("expected 2 chain results (grouped by chain-id), got %d", len(results))
-	}
+	err := json.Unmarshal([]byte(stdout), &results)
+	require.NoError(t, err, "failed to unmarshal -o json output: %v\noutput: %s", err, stdout)
+	require.Len(t, results, 2, "expected 2 chain results (grouped by chain-id), got %d", len(results))
 }
 
 func TestVerifyTamperedExitsOneNamingDetails(t *testing.T) {
@@ -94,14 +89,11 @@ func TestVerifyTamperedExitsOneNamingDetails(t *testing.T) {
 	payload, _ := json.Marshal(dtos)
 
 	stdout, stderr, code := execVerifyCmd(t, []string{writeTempFile(t, payload)}, nil)
-	if code != 1 {
-		t.Fatalf("expected exit 1 for a tampered chain, got %d", code)
-	}
+	require.Equal(t, 1, code, "expected exit 1 for a tampered chain, got %d", code)
 
 	combined := stdout + stderr
-	if !bytes.Contains([]byte(combined), []byte(dtos[0].ChainID)) {
-		t.Errorf("expected output to name the chain-id %q, got: %s", dtos[0].ChainID, combined)
-	}
+	assert.Contains(t, combined, dtos[0].ChainID,
+		"expected output to name the chain-id %q, got: %s", dtos[0].ChainID, combined)
 }
 
 func TestVerifyReadsFromStdinDash(t *testing.T) {
@@ -109,27 +101,21 @@ func TestVerifyReadsFromStdinDash(t *testing.T) {
 	payload, _ := json.Marshal(dtos)
 
 	_, stderr, code := execVerifyCmd(t, []string{"-"}, payload)
-	if code != 0 {
-		t.Fatalf("expected exit 0 reading a valid chain from stdin, got %d (stderr: %s)", code, stderr)
-	}
+	require.Equal(t, 0, code, "expected exit 0 reading a valid chain from stdin, got %d (stderr: %s)", code, stderr)
 }
 
 func TestVerifyEmptyArrayExitsOneUnverifiable(t *testing.T) {
 	payload := []byte(`[]`)
 
 	_, _, code := execVerifyCmd(t, []string{writeTempFile(t, payload)}, nil)
-	if code != 1 {
-		t.Fatalf("expected exit 1 for an empty events array, got %d", code)
-	}
+	require.Equal(t, 1, code, "expected exit 1 for an empty events array, got %d", code)
 }
 
 func TestVerifyMalformedJSONExitsTwo(t *testing.T) {
 	payload := []byte(`{not valid json`)
 
 	_, _, code := execVerifyCmd(t, []string{writeTempFile(t, payload)}, nil)
-	if code != 2 {
-		t.Fatalf("expected exit 2 for malformed JSON, got %d", code)
-	}
+	require.Equal(t, 2, code, "expected exit 2 for malformed JSON, got %d", code)
 }
 
 func TestVerifyJSONOutputIsKebabCase(t *testing.T) {
@@ -137,25 +123,16 @@ func TestVerifyJSONOutputIsKebabCase(t *testing.T) {
 	payload, _ := json.Marshal(dtos)
 
 	stdout, stderr, code := execVerifyCmd(t, []string{writeTempFile(t, payload), "-o", "json"}, nil)
-	if code != 0 {
-		t.Fatalf("expected exit 0, got %d (stderr: %s)", code, stderr)
-	}
+	require.Equal(t, 0, code, "expected exit 0, got %d (stderr: %s)", code, stderr)
 
 	var raw []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &raw); err != nil {
-		t.Fatalf("failed to unmarshal -o json output: %v\noutput: %s", err, stdout)
-	}
-	if len(raw) != 1 {
-		t.Fatalf("expected 1 chain result, got %d", len(raw))
-	}
+	err := json.Unmarshal([]byte(stdout), &raw)
+	require.NoError(t, err, "failed to unmarshal -o json output: %v\noutput: %s", err, stdout)
+	require.Len(t, raw, 1, "expected 1 chain result, got %d", len(raw))
 	for _, key := range []string{"chain-id", "status", "failed-index", "length"} {
-		if _, ok := raw[0][key]; !ok {
-			t.Errorf("expected kebab-case key %q in json output, got keys %v", key, keysOf(raw[0]))
-		}
+		assert.Contains(t, raw[0], key, "expected kebab-case key %q in json output, got keys %v", key, keysOf(raw[0]))
 	}
-	if _, ok := raw[0]["chain_id"]; ok {
-		t.Errorf("json output must use kebab-case, not snake_case (found chain_id)")
-	}
+	assert.NotContains(t, raw[0], "chain_id", "json output must use kebab-case, not snake_case (found chain_id)")
 }
 
 // failingStdout is a stdout that refuses every write.
@@ -174,9 +151,7 @@ func TestVerifyFailedTableRowNamesTheCall(t *testing.T) {
 		dtos[i].ChainID = "\n" + dtos[i].ChainID + "\n"
 	}
 	payload, err := json.Marshal(dtos)
-	if err != nil {
-		t.Fatalf("marshal events: %v", err)
-	}
+	require.NoError(t, err, "marshal events: %v", err)
 
 	root := cli.NewRootCmd(cli.DefaultDeps())
 	root.SetArgs([]string{"verify"})
@@ -185,10 +160,8 @@ func TestVerifyFailedTableRowNamesTheCall(t *testing.T) {
 	var stderr bytes.Buffer
 	root.SetErr(&stderr)
 
-	if code := cli.Run(root); code != 2 {
-		t.Errorf("exit code = %d, want 2", code)
-	}
-	if want := "during fmt.Fprintf(): stdout is gone"; !strings.Contains(stderr.String(), want) {
-		t.Errorf("stderr = %q, want it to contain %q", stderr.String(), want)
-	}
+	code := cli.Run(root)
+	assert.Equal(t, 2, code, "exit code = %d, want 2", code)
+	want := "during fmt.Fprintf(): stdout is gone"
+	assert.Contains(t, stderr.String(), want, "stderr = %q, want it to contain %q", stderr.String(), want)
 }

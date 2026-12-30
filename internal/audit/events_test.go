@@ -8,10 +8,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kurisu1024/ledgerly/internal/audit"
+	"github.com/stretchr/testify/require"
 )
 
 var pass = "\u2705"
-var fail = "\u274C"
 var (
 	actor = map[string]string{
 		"id":   "user_123",
@@ -39,31 +39,23 @@ func TestVerifyNewEvent(t *testing.T) {
 	event = chain.Events[0]
 	{
 		t.Logf("\tEvent should pass verification.\n")
-		if !audit.VerifyEvent(event) {
-			t.Fatalf("\t%s\tFailed to verify event", fail)
-		}
+		require.True(t, audit.VerifyEvent(event), "Failed to verify event")
 		t.Logf("\t%s\tVerified event.\n", pass)
 
 	}
 	{
 		t.Log("\tWhen marshalled to JSON and unmarshalled back")
 		b, err := json.Marshal(event)
-		if err != nil {
-			t.Fatalf("\t%s\tFailed to marshal event: %v", fail, err)
-		}
+		require.NoError(t, err, "Failed to marshal event: %v", err)
 
 		err = json.Unmarshal(b, &event)
-		if err != nil {
-			t.Fatalf("\t%s\tFailed to unmarshal event: %v\n", fail, err)
-		}
+		require.NoError(t, err, "Failed to unmarshal event: %v\n", err)
 		t.Logf("\t%s\tEvent marshalled and unmarshalled..\n", pass)
 	}
 
 	{
 		t.Logf("\tEvent should pass verification")
-		if !audit.VerifyEvent(event) {
-			t.Fatalf("\t%s\tFailed to verify event.\n", fail)
-		}
+		require.True(t, audit.VerifyEvent(event), "Failed to verify event.\n")
 		t.Logf("\t%s\tVerified event after marshalling and unmarshalling event.\n", pass)
 	}
 }
@@ -85,27 +77,19 @@ func TestVerifyChain(t *testing.T) {
 	}
 	{
 		t.Logf("\t%s\tChain should pass verification.\n", pass)
-		if !audit.VerifyChain(c) {
-			t.Fatalf("\t%s\tFailed to verify chain.\n", fail)
-		}
+		require.True(t, audit.VerifyChain(c), "Failed to verify chain.\n")
 	}
 
 	{
 		t.Logf("\tWhen Chain is marshalled and unmarshalled.\n")
 		b, err := json.Marshal(c)
-		if err != nil {
-			t.Fatalf("\t%s\tFailed to marshal chain: %v", fail, err)
-		}
+		require.NoError(t, err, "Failed to marshal chain: %v", err)
 		err = json.Unmarshal(b, &c)
-		if err != nil {
-			t.Fatalf("\t%s\tFailed to unmarshal chain: %v\n", fail, err)
-		}
+		require.NoError(t, err, "Failed to unmarshal chain: %v\n", err)
 	}
 	{
 		t.Logf("\tChain should pass verification.\n")
-		if !audit.VerifyChain(c) {
-			t.Fatalf("\t%s\tFailed to verify chain after marshalling and unmarshalling chain.\n", fail)
-		}
+		require.True(t, audit.VerifyChain(c), "Failed to verify chain after marshalling and unmarshalling chain.\n")
 		t.Logf("\t%s\tVerified chain after marshalling and unmarshalling chain.\n", pass)
 	}
 
@@ -167,9 +151,7 @@ func TestVerifyChainTamper(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c := tt.tamper(newChain(3))
-			if audit.VerifyChain(c) {
-				t.Fatalf("\t%s\tChain passed verification after tampering: %s", fail, tt.name)
-			}
+			require.False(t, audit.VerifyChain(c), "Chain passed verification after tampering: %s", tt.name)
 			t.Logf("\t%s\tTampering detected: %s", pass, tt.name)
 		})
 	}
@@ -181,17 +163,12 @@ func TestAppendAfterUnmarshal(t *testing.T) {
 	c = audit.AppendEvent(c, audit.NewEvent(tenantID, actor, "project.create", resource, metadata))
 
 	b, err := json.Marshal(c)
-	if err != nil {
-		t.Fatalf("\t%s\tFailed to marshal chain: %v", fail, err)
-	}
+	require.NoError(t, err, "Failed to marshal chain: %v", err)
 	var restored audit.EventChain
-	if err := json.Unmarshal(b, &restored); err != nil {
-		t.Fatalf("\t%s\tFailed to unmarshal chain: %v", fail, err)
-	}
+	err = json.Unmarshal(b, &restored)
+	require.NoError(t, err, "Failed to unmarshal chain: %v", err)
 
 	restored = audit.AppendEvent(restored, audit.NewEvent(tenantID, actor, "project.update", resource, metadata))
-	if !audit.VerifyChain(restored) {
-		t.Fatalf("\t%s\tChain appended after unmarshal failed verification", fail)
-	}
+	require.True(t, audit.VerifyChain(restored), "Chain appended after unmarshal failed verification")
 	t.Logf("\t%s\tChain state survived serialization.", pass)
 }

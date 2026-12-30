@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kurisu1024/ledgerly/internal/audit"
+	"github.com/stretchr/testify/require"
 )
 
 // verifyChainSize is the number of events in each chain newVerifyTestChain builds.
@@ -115,9 +116,7 @@ func TestVerifyChainReport(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := audit.VerifyChainReport(tt.chain())
-			if got != tt.want {
-				t.Fatalf("\t%s\tVerifyChainReport() = %+v, want %+v", fail, got, tt.want)
-			}
+			require.Equal(t, tt.want, got, "VerifyChainReport() = %+v, want %+v", got, tt.want)
 			t.Logf("\t%s\tVerifyChainReport() matched expectation", pass)
 		})
 	}

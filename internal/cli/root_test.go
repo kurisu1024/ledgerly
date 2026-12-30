@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/kurisu1024/ledgerly/internal/cli"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestConnectionServerURLPrecedence(t *testing.T) {
@@ -22,9 +24,8 @@ func TestConnectionServerURLPrecedence(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv(cli.EnvServerURL, tt.env)
-			if got := cli.ServerURLFromFlag(tt.flag); got != tt.want {
-				t.Fatalf("serverURL() = %q, want %q", got, tt.want)
-			}
+			got := cli.ServerURLFromFlag(tt.flag)
+			require.Equal(t, tt.want, got, "serverURL() = %q, want %q", got, tt.want)
 		})
 	}
 }
@@ -44,9 +45,8 @@ func TestConnectionTokenPrecedence(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv(cli.EnvToken, tt.env)
-			if got := cli.TokenFromFlag(tt.flag); got != tt.want {
-				t.Fatalf("token() = %q, want %q", got, tt.want)
-			}
+			got := cli.TokenFromFlag(tt.flag)
+			require.Equal(t, tt.want, got, "token() = %q, want %q", got, tt.want)
 		})
 	}
 }
@@ -59,9 +59,7 @@ func TestRootCmdUnknownCommand(t *testing.T) {
 	root.SetOut(&out)
 	root.SetErr(&errOut)
 
-	if err := root.Execute(); err == nil {
-		t.Fatalf("expected usage error for unknown command, got nil")
-	}
+	require.Error(t, root.Execute(), "expected usage error for unknown command, got nil")
 }
 
 func TestRootCmdRegistersSubcommands(t *testing.T) {
@@ -76,8 +74,6 @@ func TestRootCmdRegistersSubcommands(t *testing.T) {
 				break
 			}
 		}
-		if !found {
-			t.Errorf("expected root command to register %q subcommand", name)
-		}
+		assert.True(t, found, "expected root command to register %q subcommand", name)
 	}
 }

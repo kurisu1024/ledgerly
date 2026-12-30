@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	apihttp "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
@@ -25,9 +26,7 @@ import (
 // need an actor).
 func TestAuthMiddleware_PropagatesSubject(t *testing.T) {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatalf("generating test key: %v", err)
-	}
+	require.NoError(t, err, "generating test key: %v", err)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -45,9 +44,7 @@ func TestAuthMiddleware_PropagatesSubject(t *testing.T) {
 		"exp":       time.Now().Add(time.Hour).Unix(),
 	}
 	tok, err := jwt.NewWithClaims(jwt.SigningMethodRS256, claims).SignedString(key)
-	if err != nil {
-		t.Fatalf("signing test token: %v", err)
-	}
+	require.NoError(t, err, "signing test token: %v", err)
 
 	var gotSubject string
 	var subErr error
@@ -61,13 +58,8 @@ func TestAuthMiddleware_PropagatesSubject(t *testing.T) {
 	w := httptest.NewRecorder()
 	handler(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected middleware to accept the token, got status %d: %s", w.Code, w.Body.String())
-	}
-	if subErr != nil {
-		t.Fatalf("expected subject to be present in context, got error: %v", subErr)
-	}
-	if gotSubject != wantSubject {
-		t.Fatalf("expected subject %q, got %q", wantSubject, gotSubject)
-	}
+	require.Equal(t, http.StatusOK, w.Code,
+		"expected middleware to accept the token, got status %d: %s", w.Code, w.Body.String())
+	require.NoError(t, subErr, "expected subject to be present in context, got error: %v", subErr)
+	require.Equal(t, wantSubject, gotSubject, "expected subject %q, got %q", wantSubject, gotSubject)
 }

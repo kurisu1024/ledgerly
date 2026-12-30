@@ -20,13 +20,12 @@ import (
 	domainrules "github.com/kurisu1024/ledgerly/internal/rules"
 	"github.com/kurisu1024/ledgerly/internal/storage"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
-var (
-	pass = "\u2705"
-	fail = "\u274C"
-)
+var pass = "\u2705"
 
 type Event struct {
 	ID         string            `json:"id"`
@@ -61,9 +60,8 @@ func testConfig() apihttp.Config {
 // closeServer closes the server and fails the test if Close reports an error.
 func closeServer(t *testing.T, server *apihttp.T) {
 	t.Helper()
-	if err := server.Close(); err != nil {
-		t.Errorf("server.Close(): %v", err)
-	}
+	err := server.Close()
+	assert.NoError(t, err, "server.Close(): %v", err)
 }
 
 // createJWT creates an RS256-signed JWT for testing.
@@ -133,17 +131,15 @@ func TestEndToEnd_CreateAndExportEvents(t *testing.T) {
 
 			server.ServeHTTP(w, req)
 
-			if w.Code != http.StatusAccepted {
-				t.Fatalf("\t%s\tFailed to create event %d: status %d, body: %s", fail, i, w.Code, w.Body.String())
-			}
+			require.Equal(t, http.StatusAccepted, w.Code,
+				"Failed to create event %d: status %d, body: %s", i, w.Code, w.Body.String())
 		}
 		t.Logf("\t%s\tSuccessfully queued %d events\n", pass, eventCount)
 
 		// 5 events with chain size 3 → 1 full chain written on ingest,
 		// 1 partial chain of 2 written by the flush.
-		if err := server.Flush(ctx); err != nil {
-			t.Fatalf("\t%s\tFailed to flush worker: %v", fail, err)
-		}
+		err := server.Flush(ctx)
+		require.NoError(t, err, "Failed to flush worker: %v", err)
 	}
 
 	var exportedEvents []Event
@@ -155,32 +151,21 @@ func TestEndToEnd_CreateAndExportEvents(t *testing.T) {
 
 		server.ServeHTTP(w, req)
 
-		if w.Code != http.StatusOK {
-			t.Fatalf("\t%s\tFailed to export events: status %d, body: %s", fail, w.Code, w.Body.String())
-		}
+		require.Equal(t, http.StatusOK, w.Code, "Failed to export events: status %d, body: %s", w.Code, w.Body.String())
 
-		if err := json.NewDecoder(w.Body).Decode(&exportedEvents); err != nil {
-			t.Fatalf("\t%s\tFailed to decode exported events: %v", fail, err)
-		}
+		err := json.NewDecoder(w.Body).Decode(&exportedEvents)
+		require.NoError(t, err, "Failed to decode exported events: %v", err)
 		t.Logf("\t%s\tSuccessfully exported events\n", pass)
 	}
 
 	{
 		t.Log("\tThen all events should be present and properly chained")
-		if len(exportedEvents) != eventCount {
-			t.Fatalf("\t%s\tExpected %d events, got %d", fail, eventCount, len(exportedEvents))
-		}
+		require.Len(t, exportedEvents, eventCount, "Expected %d events, got %d", eventCount, len(exportedEvents))
 
 		for i, event := range exportedEvents {
-			if event.ChainID == "" {
-				t.Fatalf("\t%s\tEvent %d is missing chain ID", fail, i)
-			}
-			if len(event.EventHash) == 0 {
-				t.Fatalf("\t%s\tEvent %d is missing event hash", fail, i)
-			}
-			if event.TenantID != tenantID.String() {
-				t.Fatalf("\t%s\tEvent %d has wrong tenant ID: %s", fail, i, event.TenantID)
-			}
+			require.NotEmpty(t, event.ChainID, "Event %d is missing chain ID", i)
+			require.NotEmpty(t, event.EventHash, "Event %d is missing event hash", i)
+			require.Equal(t, tenantID.String(), event.TenantID, "Event %d has wrong tenant ID: %s", i, event.TenantID)
 		}
 		t.Logf("\t%s\tVerified all %d events and chain integrity\n", pass, len(exportedEvents))
 	}
@@ -232,16 +217,13 @@ func TestEndToEnd_MultipleTenants(t *testing.T) {
 
 				server.ServeHTTP(w, req)
 
-				if w.Code != http.StatusAccepted {
-					t.Fatalf("\t%s\tFailed to create event for tenant %d: %d", fail, tenantIdx, w.Code)
-				}
+				require.Equal(t, http.StatusAccepted, w.Code, "Failed to create event for tenant %d: %d", tenantIdx, w.Code)
 			}
 		}
 		t.Logf("\t%s\tSuccessfully queued events for multiple tenants\n", pass)
 
-		if err := server.Flush(ctx); err != nil {
-			t.Fatalf("\t%s\tFailed to flush worker: %v", fail, err)
-		}
+		err := server.Flush(ctx)
+		require.NoError(t, err, "Failed to flush worker: %v", err)
 	}
 
 	{
@@ -254,19 +236,14 @@ func TestEndToEnd_MultipleTenants(t *testing.T) {
 			server.ServeHTTP(w, req)
 
 			var events []Event
-			if err := json.NewDecoder(w.Body).Decode(&events); err != nil {
-				t.Fatalf("\t%s\tDecode export response: %v", fail, err)
-			}
+			err := json.NewDecoder(w.Body).Decode(&events)
+			require.NoError(t, err, "Decode export response: %v", err)
 
-			if len(events) != 3 {
-				t.Fatalf("\t%s\tTenant %d expected 3 events, got %d", fail, tenantIdx, len(events))
-			}
+			require.Len(t, events, 3, "Tenant %d expected 3 events, got %d", tenantIdx, len(events))
 
 			// Verify all events belong to this tenant
 			for _, event := range events {
-				if event.TenantID != tenantID.String() {
-					t.Fatalf("\t%s\tEvent belongs to wrong tenant: %s", fail, event.TenantID)
-				}
+				require.Equal(t, tenantID.String(), event.TenantID, "Event belongs to wrong tenant: %s", event.TenantID)
 			}
 		}
 		t.Logf("\t%s\tEach tenant correctly isolated\n", pass)
@@ -328,13 +305,10 @@ func TestEndToEnd_GracefulShutdown(t *testing.T) {
 		server2.ServeHTTP(w, req)
 
 		var events []Event
-		if err := json.NewDecoder(w.Body).Decode(&events); err != nil {
-			t.Fatalf("\t%s\tDecode export response: %v", fail, err)
-		}
+		err := json.NewDecoder(w.Body).Decode(&events)
+		require.NoError(t, err, "Decode export response: %v", err)
 
-		if len(events) != 3 {
-			t.Fatalf("\t%s\tExpected 3 events after shutdown, got %d", fail, len(events))
-		}
+		require.Len(t, events, 3, "Expected 3 events after shutdown, got %d", len(events))
 		t.Logf("\t%s\tAll events flushed on graceful shutdown\n", pass)
 	}
 }
@@ -361,13 +335,10 @@ func TestEndToEnd_RuleLifecycleChained(t *testing.T) {
 	{
 		t.Log("\tWhen creating a rule")
 		w := doJSON(t, server, http.MethodPost, "/v1/rules", tenantID, newTestRule("project.delete"))
-		if w.Code != http.StatusCreated {
-			t.Fatalf("\t%s\tExpected 201 creating rule, got %d: %s", fail, w.Code, w.Body.String())
-		}
+		require.Equal(t, http.StatusCreated, w.Code, "Expected 201 creating rule, got %d: %s", w.Code, w.Body.String())
 		var created apirules.Rule
-		if err := json.NewDecoder(w.Body).Decode(&created); err != nil {
-			t.Fatalf("\t%s\tDecoding created rule: %v", fail, err)
-		}
+		err := json.NewDecoder(w.Body).Decode(&created)
+		require.NoError(t, err, "Decoding created rule: %v", err)
 		ruleID = created.ID
 		t.Logf("\t%s\tRule created with id %s", pass, ruleID)
 	}
@@ -381,32 +352,26 @@ func TestEndToEnd_RuleLifecycleChained(t *testing.T) {
 			LevelAtLeast:  "warn",
 		}
 		w := doJSON(t, server, http.MethodPut, "/v1/rules/"+ruleID, tenantID, updated)
-		if w.Code != http.StatusOK {
-			t.Fatalf("\t%s\tExpected 200 updating rule, got %d: %s", fail, w.Code, w.Body.String())
-		}
+		require.Equal(t, http.StatusOK, w.Code, "Expected 200 updating rule, got %d: %s", w.Code, w.Body.String())
 	}
 
 	{
 		t.Log("\tWhen deleting the rule")
 		w := doJSON(t, server, http.MethodDelete, "/v1/rules/"+ruleID, tenantID, nil)
-		if w.Code != http.StatusOK && w.Code != http.StatusNoContent {
-			t.Fatalf("\t%s\tExpected 200/204 deleting rule, got %d: %s", fail, w.Code, w.Body.String())
-		}
+		require.Contains(t, []int{http.StatusOK, http.StatusNoContent}, w.Code,
+			"Expected 200/204 deleting rule, got %d: %s", w.Code, w.Body.String())
 	}
 
-	if err := server.Flush(ctx); err != nil {
-		t.Fatalf("\t%s\tFlush: %v", fail, err)
-	}
+	err := server.Flush(ctx)
+	require.NoError(t, err, "Flush: %v", err)
 
 	t.Log("\tThen the export should contain three chained rule-mutation events")
 	exportW := doJSON(t, server, http.MethodGet, "/v1/export", tenantID, nil)
-	if exportW.Code != http.StatusOK {
-		t.Fatalf("\t%s\tExpected 200 exporting events, got %d: %s", fail, exportW.Code, exportW.Body.String())
-	}
+	require.Equal(t, http.StatusOK, exportW.Code,
+		"Expected 200 exporting events, got %d: %s", exportW.Code, exportW.Body.String())
 	var exported []Event
-	if err := json.NewDecoder(exportW.Body).Decode(&exported); err != nil {
-		t.Fatalf("\t%s\tDecoding exported events: %v", fail, err)
-	}
+	err = json.NewDecoder(exportW.Body).Decode(&exported)
+	require.NoError(t, err, "Decoding exported events: %v", err)
 
 	wantActions := []string{
 		domainrules.ActionRuleCreated,
@@ -420,19 +385,14 @@ func TestEndToEnd_RuleLifecycleChained(t *testing.T) {
 				found = true
 			}
 		}
-		if !found {
-			t.Fatalf("\t%s\tExpected a %s event for rule %s in export, got: %+v", fail, action, ruleID, exported)
-		}
+		require.True(t, found, "Expected a %s event for rule %s in export, got: %+v", action, ruleID, exported)
 	}
 
 	blocks, err := store.FetchBlocks(ctx, tenantID, storage.FetchOptions{})
-	if err != nil {
-		t.Fatalf("\t%s\tFetchBlocks: %v", fail, err)
-	}
+	require.NoError(t, err, "FetchBlocks: %v", err)
 	for _, block := range blocks {
-		if !audit.VerifyChain(block.Chain) {
-			t.Fatalf("\t%s\tExpected chain %s to verify after rule lifecycle", fail, block.Chain.ID)
-		}
+		require.True(t, audit.VerifyChain(block.Chain),
+			"Expected chain %s to verify after rule lifecycle", block.Chain.ID)
 	}
 	t.Logf("\t%s\tRule lifecycle fully chained and verifiable\n", pass)
 }

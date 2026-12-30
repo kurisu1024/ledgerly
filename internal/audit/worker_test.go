@@ -2,13 +2,13 @@ package audit_test
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/kurisu1024/ledgerly/internal/audit"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
@@ -44,12 +44,8 @@ func TestFlushAfterStop(t *testing.T) {
 		defer cancel()
 
 		err := w.Flush(ctx)
-		if !errors.Is(err, audit.ErrWorkerStopped) {
-			t.Fatalf("\t%s\tExpected ErrWorkerStopped, got: %v", fail, err)
-		}
-		if ctx.Err() != nil {
-			t.Fatalf("\t%s\tFlush did not return promptly; ctx expired", fail)
-		}
+		require.ErrorIs(t, err, audit.ErrWorkerStopped, "Expected ErrWorkerStopped, got: %v", err)
+		require.NoError(t, ctx.Err(), "Flush did not return promptly; ctx expired")
 		t.Logf("\t%s\tFlush returned ErrWorkerStopped without hanging", pass)
 	}
 }
@@ -71,12 +67,10 @@ func TestFlushPersistsQueuedEvents(t *testing.T) {
 		t.Log("\tWhen calling Flush")
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
-		if err := w.Flush(ctx); err != nil {
-			t.Fatalf("\t%s\tFlush failed: %v", fail, err)
-		}
-		if got := rec.eventCount(); got != 3 {
-			t.Fatalf("\t%s\tExpected 3 events written, got %d", fail, got)
-		}
+		err := w.Flush(ctx)
+		require.NoError(t, err, "Flush failed: %v", err)
+		got := rec.eventCount()
+		require.Equal(t, 3, got, "Expected 3 events written, got %d", got)
 		t.Logf("\t%s\tFlush persisted all queued events deterministically", pass)
 	}
 }

@@ -11,6 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/kurisu1024/ledgerly/api/events"
 	"github.com/kurisu1024/ledgerly/internal/audit"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestGenerateWebFixtures writes golden chain fixtures for the web verifier
@@ -46,29 +48,23 @@ func TestGenerateWebFixtures(t *testing.T) {
 		chain := audit.EventChain{ID: uuid.MustParse(c.Chain.ID)}
 		for _, we := range c.Chain.Events {
 			ae, err := events.ToAuditEvent(we)
-			if err != nil {
-				t.Fatalf("case %q: round-trip event: %v", c.Name, err)
-			}
+			require.NoError(t, err, "case %q: round-trip event: %v", c.Name, err)
 			chain.Events = append(chain.Events, ae)
 		}
-		if got := audit.VerifyChain(chain); got != c.Expected.Verified {
-			t.Fatalf("case %q: VerifyChain = %v, fixture expects verified=%v", c.Name, got, c.Expected.Verified)
-		}
+		got := audit.VerifyChain(chain)
+		require.Equal(t, c.Expected.Verified, got,
+			"case %q: VerifyChain = %v, fixture expects verified=%v", c.Name, got, c.Expected.Verified)
 	}
 
 	out, err := json.MarshalIndent(fixture, "", "  ")
-	if err != nil {
-		t.Fatalf("marshal fixture: %v", err)
-	}
+	require.NoError(t, err, "marshal fixture: %v", err)
 	out = append(out, '\n')
 
 	path := filepath.Join("..", "..", "web", "src", "lib", "verify", "__fixtures__", "golden-chains.json")
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatalf("mkdir fixtures dir: %v", err)
-	}
-	if err := os.WriteFile(path, out, 0o644); err != nil {
-		t.Fatalf("write fixture: %v", err)
-	}
+	err = os.MkdirAll(filepath.Dir(path), 0o755)
+	require.NoError(t, err, "mkdir fixtures dir: %v", err)
+	err = os.WriteFile(path, out, 0o644)
+	require.NoError(t, err, "write fixture: %v", err)
 	t.Logf("wrote %s (%d cases)", path, len(fixture.Cases))
 }
 
@@ -79,25 +75,18 @@ func TestGenerateWebFixtures(t *testing.T) {
 func TestGoldenFixturesVerifyChainReport(t *testing.T) {
 	path := filepath.Join("..", "..", "web", "src", "lib", "verify", "__fixtures__", "golden-chains.json")
 	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read golden fixture: %v", err)
-	}
+	require.NoError(t, err, "read golden fixture: %v", err)
 	var fixture webFixture
-	if err := json.Unmarshal(raw, &fixture); err != nil {
-		t.Fatalf("unmarshal golden fixture: %v", err)
-	}
-	if len(fixture.Cases) == 0 {
-		t.Fatal("golden fixture has no cases")
-	}
+	err = json.Unmarshal(raw, &fixture)
+	require.NoError(t, err, "unmarshal golden fixture: %v", err)
+	require.NotEmpty(t, fixture.Cases, "golden fixture has no cases")
 
 	for _, c := range fixture.Cases {
 		t.Run(c.Name, func(t *testing.T) {
 			chain := audit.EventChain{ID: uuid.MustParse(c.Chain.ID)}
 			for _, we := range c.Chain.Events {
 				ae, err := events.ToAuditEvent(we)
-				if err != nil {
-					t.Fatalf("round-trip event: %v", err)
-				}
+				require.NoError(t, err, "round-trip event: %v", err)
 				chain.Events = append(chain.Events, ae)
 			}
 
@@ -113,18 +102,10 @@ func TestGoldenFixturesVerifyChainReport(t *testing.T) {
 				wantFailedIndex = *c.Expected.FailedIndex
 			}
 
-			if got.Status != wantStatus {
-				t.Errorf("Status = %q, want %q", got.Status, wantStatus)
-			}
-			if got.Reason != wantReason {
-				t.Errorf("Reason = %q, want %q", got.Reason, wantReason)
-			}
-			if got.FailedIndex != wantFailedIndex {
-				t.Errorf("FailedIndex = %d, want %d", got.FailedIndex, wantFailedIndex)
-			}
-			if got.Length != len(chain.Events) {
-				t.Errorf("Length = %d, want %d", got.Length, len(chain.Events))
-			}
+			assert.Equal(t, wantStatus, got.Status, "Status = %q, want %q", got.Status, wantStatus)
+			assert.Equal(t, wantReason, got.Reason, "Reason = %q, want %q", got.Reason, wantReason)
+			assert.Equal(t, wantFailedIndex, got.FailedIndex, "FailedIndex = %d, want %d", got.FailedIndex, wantFailedIndex)
+			assert.Equal(t, len(chain.Events), got.Length, "Length = %d, want %d", got.Length, len(chain.Events))
 		})
 	}
 }

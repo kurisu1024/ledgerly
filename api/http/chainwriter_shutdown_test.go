@@ -12,6 +12,7 @@ import (
 	apihttp "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/internal/storage"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
@@ -85,9 +86,8 @@ func TestChainWriter_SurvivesParentContextCancellation(t *testing.T) {
 	}
 
 	w := doJSON(t, server, http.MethodPost, "/v1/events", tenantID, event)
-	if w.Code != http.StatusAccepted {
-		t.Fatalf("expected 202 queuing the event, got %d: %s", w.Code, w.Body.String())
-	}
+	require.Equal(t, http.StatusAccepted, w.Code,
+		"expected 202 queuing the event, got %d: %s", w.Code, w.Body.String())
 
 	// Simulate service.Run's shutdown path: the parent (run) ctx is
 	// cancelled first, then the handler is closed — exactly the order in
@@ -95,9 +95,9 @@ func TestChainWriter_SurvivesParentContextCancellation(t *testing.T) {
 	cancel()
 	closeServer(t, server)
 
-	if got := store.blockCount(); got == 0 {
-		t.Fatalf("expected the buffered event to survive parent-ctx cancellation before Close, but storage received %d blocks", got)
-	}
+	got := store.blockCount()
+	require.NotZero(t, got,
+		"expected the buffered event to survive parent-ctx cancellation before Close, but storage received %d blocks", got)
 }
 
 // hangingStorage blocks WriteBlock until its ctx expires — the way a hung
@@ -151,9 +151,8 @@ func TestChainWriter_ShutdownFlushIsBounded(t *testing.T) {
 	}
 
 	w := doJSON(t, server, http.MethodPost, "/v1/events", tenantID, event)
-	if w.Code != http.StatusAccepted {
-		t.Fatalf("expected 202 queuing the event, got %d: %s", w.Code, w.Body.String())
-	}
+	require.Equal(t, http.StatusAccepted, w.Code,
+		"expected 202 queuing the event, got %d: %s", w.Code, w.Body.String())
 
 	// Same shutdown order as service.Run: cancel the run ctx, then Close.
 	cancel()
@@ -163,10 +162,8 @@ func TestChainWriter_ShutdownFlushIsBounded(t *testing.T) {
 
 	select {
 	case err := <-done:
-		if err != nil {
-			t.Fatalf("server.Close(): %v", err)
-		}
+		require.NoError(t, err, "server.Close(): %v", err)
 	case <-time.After(5 * time.Second):
-		t.Fatal("Close did not return within 5s: shutdown flush is unbounded against a hung storage backend")
+		require.Fail(t, "Close did not return within 5s: shutdown flush is unbounded against a hung storage backend")
 	}
 }

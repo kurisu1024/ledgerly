@@ -19,15 +19,14 @@ import (
 	"github.com/google/uuid"
 	apihttp "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
 func mustGenerateKey(t *testing.T) *rsa.PrivateKey {
 	t.Helper()
 	k, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return k
 }
 
@@ -92,30 +91,22 @@ func TestJWTSignatureVerification(t *testing.T) {
 		{"signed with a different key", func(t *testing.T) string {
 			otherKey := mustGenerateKey(t)
 			s, err := jwt.NewWithClaims(jwt.SigningMethodRS256, validClaims()).SignedString(otherKey)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			return s
 		}, http.StatusUnauthorized},
 
 		{"alg=none", func(t *testing.T) string {
 			s, err := jwt.NewWithClaims(jwt.SigningMethodNone, validClaims()).
 				SignedString(jwt.UnsafeAllowNoneSignatureType)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			return s
 		}, http.StatusUnauthorized},
 
 		{"HS256 signed with the public key bytes (alg confusion)", func(t *testing.T) string {
 			der, err := x509.MarshalPKIXPublicKey(&testKey.PublicKey)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, validClaims()).SignedString(der)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			return s
 		}, http.StatusUnauthorized},
 
@@ -160,9 +151,8 @@ func TestJWTSignatureVerification(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := postEvent(t, server, tt.token(t)); got != tt.want {
-				t.Fatalf("\t%s\tExpected status %d, got %d", fail, tt.want, got)
-			}
+			got := postEvent(t, server, tt.token(t))
+			require.Equal(t, tt.want, got, "Expected status %d, got %d", tt.want, got)
 			t.Logf("\t%s\t%s → %d", pass, tt.name, tt.want)
 		})
 	}
@@ -181,9 +171,8 @@ func TestJWTNoKeyConfigured(t *testing.T) {
 		server := apihttp.New(ctx, memory.New(), memory.NewRules(), cfg, zap.NewNop())
 		defer closeServer(t, server)
 
-		if got := postEvent(t, server, unsigned); got != http.StatusUnauthorized {
-			t.Fatalf("\t%s\tExpected 401 with no key and no dev flag, got %d", fail, got)
-		}
+		got := postEvent(t, server, unsigned)
+		require.Equal(t, http.StatusUnauthorized, got, "Expected 401 with no key and no dev flag, got %d", got)
 		t.Logf("\t%s\tRejected token when verification is impossible", pass)
 	}
 
@@ -194,9 +183,8 @@ func TestJWTNoKeyConfigured(t *testing.T) {
 		server := apihttp.New(ctx, memory.New(), memory.NewRules(), cfg, zap.NewNop())
 		defer closeServer(t, server)
 
-		if got := postEvent(t, server, unsigned); got != http.StatusAccepted {
-			t.Fatalf("\t%s\tExpected 202 in dev mode, got %d", fail, got)
-		}
+		got := postEvent(t, server, unsigned)
+		require.Equal(t, http.StatusAccepted, got, "Expected 202 in dev mode, got %d", got)
 		t.Logf("\t%s\tAccepted unsigned token in explicit dev mode", pass)
 	}
 
@@ -207,9 +195,8 @@ func TestJWTNoKeyConfigured(t *testing.T) {
 		server := apihttp.New(ctx, memory.New(), memory.NewRules(), cfg, zap.NewNop())
 		defer closeServer(t, server)
 
-		if got := postEvent(t, server, unsigned); got != http.StatusUnauthorized {
-			t.Fatalf("\t%s\tExpected 401: key configured must always verify, got %d", fail, got)
-		}
+		got := postEvent(t, server, unsigned)
+		require.Equal(t, http.StatusUnauthorized, got, "Expected 401: key configured must always verify, got %d", got)
 		t.Logf("\t%s\tKey configured → verification enforced despite dev flag", pass)
 	}
 }
