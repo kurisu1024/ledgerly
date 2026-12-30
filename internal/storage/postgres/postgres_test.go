@@ -9,6 +9,7 @@ import (
 	"github.com/kurisu1024/ledgerly/internal/audit"
 	"github.com/kurisu1024/ledgerly/internal/storage"
 	"github.com/kurisu1024/ledgerly/internal/storage/postgres"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -144,6 +145,38 @@ func TestFetchBlocks_ByIDsAndLimit(t *testing.T) {
 	limited, err := store.FetchBlocks(ctx, tenantID, storage.FetchOptions{Limit: 1})
 	require.NoError(t, err, "FetchBlocks with Limit: %v", err)
 	require.Len(t, limited, 1, "expected 1 block with Limit=1, got %d", len(limited))
+}
+
+// A fetch by block ID never returns another tenant's block
+// (docs/go-guide.md, section 9).
+func TestFetchBlocksByIDOtherTenantEmpty(t *testing.T) {
+	pool := newTestPool(t)
+	store := postgres.New(pool)
+	ctx := context.Background()
+
+	tenantA, tenantB := uuid.New(), uuid.New()
+	chainA := singleEventChain(tenantA)
+	require.NoError(t, store.WriteBlock(ctx, tenantA, storage.Block{ID: chainA.ID, TenantID: tenantA, Chain: chainA}))
+	chainB := singleEventChain(tenantB)
+	require.NoError(t, store.WriteBlock(ctx, tenantB, storage.Block{ID: chainB.ID, TenantID: tenantB, Chain: chainB}))
+
+	fetchBlockA := func(tenantID uuid.UUID) []storage.Block {
+		blocks, err := store.FetchBlocks(ctx, tenantID, storage.FetchOptions{BlockIDs: []uuid.UUID{chainA.ID}})
+		require.NoError(t, err)
+		return blocks
+	}
+
+	owned := fetchBlockA(tenantA)
+	require.Len(t, owned, 1, "tenant A cannot fetch its own block, so the cases below prove nothing")
+	require.Equal(t, chainA.ID, owned[0].ID)
+	assert.Empty(t, fetchBlockA(tenantB), "tenant B, which holds a block of its own, fetched tenant A's block")
+	assert.Empty(t, fetchBlockA(uuid.New()), "a tenant that holds no block fetched tenant A's block")
+
+	// Tenant B's own block comes first, so the fetch goes on to tenant A's ID after a match.
+	mixed, err := store.FetchBlocks(ctx, tenantB, storage.FetchOptions{BlockIDs: []uuid.UUID{chainB.ID, chainA.ID}, Limit: 2})
+	require.NoError(t, err)
+	require.Len(t, mixed, 1, "tenant B asked for its own block and tenant A's, and must get only its own")
+	assert.Equal(t, chainB.ID, mixed[0].ID)
 }
 
 func TestWriteBlock_DuplicateChainRejected(t *testing.T) {
