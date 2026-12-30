@@ -37,7 +37,14 @@ func sampleEvent() events.Event {
 	}
 }
 
-func TestEventsPostSuccess(t *testing.T) {
+func TestEventsPost(t *testing.T) {
+	t.Run("Success", testEventsPostSuccess)
+	t.Run("FromStdin", testEventsPostFromStdin)
+	t.Run("QueueFull", testEventsPostQueueFull)
+	t.Run("MissingTokenErrorsBeforeHTTP", testEventsPostMissingTokenErrorsBeforeHTTP)
+}
+
+func testEventsPostSuccess(t *testing.T) {
 	var gotAuth string
 	var gotBody map[string]any
 
@@ -72,7 +79,7 @@ func TestEventsPostSuccess(t *testing.T) {
 		"stdout must not claim the event was persisted/stored (202 is async), got %q", stdout)
 }
 
-func TestEventsPostFromStdin(t *testing.T) {
+func testEventsPostFromStdin(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
 		writeJSON(t, w, sampleEvent())
@@ -94,7 +101,7 @@ func TestEventsPostFromStdin(t *testing.T) {
 		"expected stdout to mention 'accepted', got %q", out.String())
 }
 
-func TestEventsPostQueueFull(t *testing.T) {
+func testEventsPostQueueFull(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Event queue is full", http.StatusServiceUnavailable)
 	}))
@@ -108,7 +115,7 @@ func TestEventsPostQueueFull(t *testing.T) {
 	require.False(t, stderr == "" && err.Error() == "", "expected an error message on 503")
 }
 
-func TestEventsPostMissingTokenErrorsBeforeHTTP(t *testing.T) {
+func testEventsPostMissingTokenErrorsBeforeHTTP(t *testing.T) {
 	called := false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		called = true
