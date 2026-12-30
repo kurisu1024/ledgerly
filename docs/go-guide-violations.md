@@ -77,7 +77,7 @@ Six bare `go` statements outside tests, and no package has a leak check.
 
 ### 13. No `doc.go`, and comments that repeat the code (guide 7.1, 7.2, 7.3)
 
-Only `internal/storage/storagetest` has a `doc.go`. The 42 production files hold 968 comment lines. Tiger's comment rule (TS-L14) reports 393 of them. The guide does not adopt that rule, so this number is a guide to where to look and not a target.
+Only `internal/storage/storagetest` has a `doc.go`. Before the storage suite was added, the 42 production files held 968 comment lines. Tiger's comment rule (TS-L14) reports 393 findings with the suite included. The guide does not adopt that rule, so this number is a guide to where to look and not a target.
 
 The warning about hash order has no test that fails when the order changes. Section 7.3 of the guide asks for that test before any comment about it is moved.
 
