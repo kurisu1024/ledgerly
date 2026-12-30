@@ -66,22 +66,39 @@ func newTestHandler(t *testing.T, next slog.Handler, opts ...ledgerly.Option) *l
 	return h
 }
 
-func TestNewHandler_ErrorsOnEmptyFallback(t *testing.T) {
+func TestNewHandler(t *testing.T) {
+	t.Run("ErrorsOnEmptyFallback", testNewHandlerErrorsOnEmptyFallback)
+	t.Run("ErrorsOnMissingBufferDir", testNewHandlerErrorsOnMissingBufferDir)
+	t.Run("ErrorsOnNilNext", testNewHandlerErrorsOnNilNext)
+}
+
+func testNewHandlerErrorsOnEmptyFallback(t *testing.T) {
 	_, err := ledgerly.NewHandler(nil, newSpyHandler(true), ledgerly.WithBufferDir(t.TempDir()))
 	require.Error(t, err, "expected an error for an empty fallback rule-set, got nil")
 }
 
-func TestNewHandler_ErrorsOnMissingBufferDir(t *testing.T) {
+func testNewHandlerErrorsOnMissingBufferDir(t *testing.T) {
 	_, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true))
 	require.Error(t, err, "expected an error when WithBufferDir is not supplied, got nil")
 }
 
-func TestNewHandler_ErrorsOnNilNext(t *testing.T) {
+func testNewHandlerErrorsOnNilNext(t *testing.T) {
 	_, err := ledgerly.NewHandler(fallbackRules(), nil, ledgerly.WithBufferDir(t.TempDir()))
 	require.Error(t, err, "expected an error for a nil next handler, got nil")
 }
 
-func TestHandler_Tee_AlwaysReachesNext(t *testing.T) {
+func TestHandler(t *testing.T) {
+	t.Run("TeeAlwaysReachesNext", testHandlerTeeAlwaysReachesNext)
+	t.Run("TeeSkipsRecordsNextDisabledCaptureStillDelivers", testHandlerTeeSkipsRecordsNextDisabledCaptureStillDelivers)
+	t.Run("EnabledTrueWhenOnlyRulesWantLevel", testHandlerEnabledTrueWhenOnlyRulesWantLevel)
+	t.Run("SelfSuppressionInternalLogNeverReachesCapture", testHandlerSelfSuppressionInternalLogNeverReachesCapture)
+	t.Run("UserInternalAttrHasNoSuppressionSemantics", testHandlerUserInternalAttrHasNoSuppressionSemantics)
+	t.Run("InternalDiagnosticsNeverEnterCaptureEvenWithMatchingRules", testHandlerInternalDiagnosticsNeverEnterCaptureEvenWithMatchingRules)
+	t.Run("WithAttrsVisibleOnNext", testHandlerWithAttrsVisibleOnNext)
+	t.Run("WithGroupVisibleOnNext", testHandlerWithGroupVisibleOnNext)
+}
+
+func testHandlerTeeAlwaysReachesNext(t *testing.T) {
 	spy := newSpyHandler(true)
 	h := newTestHandler(t, spy)
 
@@ -104,7 +121,7 @@ func (m *minLevelSpyHandler) Enabled(_ context.Context, level slog.Level) bool {
 	return level >= m.min
 }
 
-func TestHandler_Tee_SkipsRecordsNextDisabled_CaptureStillDelivers(t *testing.T) {
+func testHandlerTeeSkipsRecordsNextDisabledCaptureStillDelivers(t *testing.T) {
 	// next is configured at INFO; the active rule set wants project.delete
 	// down to debug. A matching DEBUG record must be captured and delivered
 	// to the server, but must NOT be forwarded to next — a server-pushed
@@ -137,7 +154,7 @@ func TestHandler_Tee_SkipsRecordsNextDisabled_CaptureStillDelivers(t *testing.T)
 	require.NoError(t, err, "Close: %v", err)
 }
 
-func TestHandler_Enabled_TrueWhenOnlyRulesWantLevel(t *testing.T) {
+func testHandlerEnabledTrueWhenOnlyRulesWantLevel(t *testing.T) {
 	// next only enables Warn and above; the fallback rule set asks for
 	// debug. The SDK should still report Enabled(debug) == true so a
 	// matching debug-level record is not filtered out before Handle ever
@@ -149,7 +166,7 @@ func TestHandler_Enabled_TrueWhenOnlyRulesWantLevel(t *testing.T) {
 		"expected Enabled(debug) to be true because the active rule set wants debug, even though next does not enable it")
 }
 
-func TestHandler_SelfSuppression_InternalLogNeverReachesCapture(t *testing.T) {
+func testHandlerSelfSuppressionInternalLogNeverReachesCapture(t *testing.T) {
 	spy := newSpyHandler(true)
 	h := newTestHandler(t, spy)
 
@@ -163,7 +180,7 @@ func TestHandler_SelfSuppression_InternalLogNeverReachesCapture(t *testing.T) {
 		"expected logInternal to bypass the capture pipeline entirely, got %d capture attempts", attempts)
 }
 
-func TestHandler_UserInternalAttr_HasNoSuppressionSemantics(t *testing.T) {
+func testHandlerUserInternalAttrHasNoSuppressionSemantics(t *testing.T) {
 	// A host application setting ledgerly.internal=true on its own record
 	// must NOT exempt that record from capture: the attr would otherwise be
 	// an unauthenticated audit-evasion switch (no seq burned, no gap).
@@ -188,7 +205,7 @@ func TestHandler_UserInternalAttr_HasNoSuppressionSemantics(t *testing.T) {
 	require.NoError(t, err, "Close: %v", err)
 }
 
-func TestHandler_InternalDiagnostics_NeverEnterCaptureEvenWithMatchingRules(t *testing.T) {
+func testHandlerInternalDiagnosticsNeverEnterCaptureEvenWithMatchingRules(t *testing.T) {
 	// Recursion guard: rules crafted to match the SDK's own regime events
 	// must not cause the internal diagnostics to be re-captured — internal
 	// diagnostics are written directly to next, never entering Handle. The
@@ -225,7 +242,7 @@ func TestHandler_InternalDiagnostics_NeverEnterCaptureEvenWithMatchingRules(t *t
 		"expected exactly the 2 directly-enqueued regime events (no recursive re-capture), got %d", got)
 }
 
-func TestHandler_WithAttrs_VisibleOnNext(t *testing.T) {
+func testHandlerWithAttrsVisibleOnNext(t *testing.T) {
 	spy := newSpyHandler(true)
 	h := newTestHandler(t, spy)
 
@@ -242,7 +259,7 @@ func TestHandler_WithAttrs_VisibleOnNext(t *testing.T) {
 		"expected the derived handler's record to reach its (attribute-carrying) next, got %d", got)
 }
 
-func TestHandler_WithGroup_VisibleOnNext(t *testing.T) {
+func testHandlerWithGroupVisibleOnNext(t *testing.T) {
 	spy := newSpyHandler(true)
 	h := newTestHandler(t, spy)
 

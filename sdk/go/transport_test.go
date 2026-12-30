@@ -7,7 +7,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNewHandler_HTTPSEventsURL_Accepted(t *testing.T) {
+func TestNewHandlerTransport(t *testing.T) {
+	t.Run("HTTPSEventsURLAccepted", testNewHandlerTransportHTTPSEventsURLAccepted)
+	t.Run("PlainHTTPEventsURLRejected", testNewHandlerTransportPlainHTTPEventsURLRejected)
+	t.Run("PlainHTTPRulesURLRejected", testNewHandlerTransportPlainHTTPRulesURLRejected)
+	t.Run("PlainHTTPWithInsecureOptInAccepted", testNewHandlerTransportPlainHTTPWithInsecureOptInAccepted)
+	t.Run("PlainHTTPLoopbackAcceptedWithoutOptIn", testNewHandlerTransportPlainHTTPLoopbackAcceptedWithoutOptIn)
+	t.Run("NonHTTPSchemeRejected", testNewHandlerTransportNonHTTPSchemeRejected)
+}
+
+func testNewHandlerTransportHTTPSEventsURLAccepted(t *testing.T) {
 	h, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true),
 		ledgerly.WithBufferDir(t.TempDir()),
 		ledgerly.WithEventsURL("https://ledgerly.example.com/v1/events"),
@@ -16,7 +25,7 @@ func TestNewHandler_HTTPSEventsURL_Accepted(t *testing.T) {
 	_ = h
 }
 
-func TestNewHandler_PlainHTTPEventsURL_Rejected(t *testing.T) {
+func testNewHandlerTransportPlainHTTPEventsURLRejected(t *testing.T) {
 	_, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true),
 		ledgerly.WithBufferDir(t.TempDir()),
 		ledgerly.WithEventsURL("http://ledgerly.example.com/v1/events"),
@@ -26,7 +35,7 @@ func TestNewHandler_PlainHTTPEventsURL_Rejected(t *testing.T) {
 		"expected the rejection to point at the WithInsecureHTTP opt-in, got %q", err)
 }
 
-func TestNewHandler_PlainHTTPRulesURL_Rejected(t *testing.T) {
+func testNewHandlerTransportPlainHTTPRulesURLRejected(t *testing.T) {
 	_, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true),
 		ledgerly.WithBufferDir(t.TempDir()),
 		ledgerly.WithRulesURL("http://ledgerly.example.com/v1/rules"),
@@ -34,7 +43,7 @@ func TestNewHandler_PlainHTTPRulesURL_Rejected(t *testing.T) {
 	require.Error(t, err, "expected a plain-http rules URL to a non-loopback host to be rejected, got nil")
 }
 
-func TestNewHandler_PlainHTTPWithInsecureOptIn_Accepted(t *testing.T) {
+func testNewHandlerTransportPlainHTTPWithInsecureOptInAccepted(t *testing.T) {
 	_, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true),
 		ledgerly.WithBufferDir(t.TempDir()),
 		ledgerly.WithEventsURL("http://ledgerly.example.com/v1/events"),
@@ -43,7 +52,7 @@ func TestNewHandler_PlainHTTPWithInsecureOptIn_Accepted(t *testing.T) {
 	require.NoError(t, err, "expected a plain-http events URL with WithInsecureHTTP to be accepted, got %v", err)
 }
 
-func TestNewHandler_PlainHTTPLoopback_AcceptedWithoutOptIn(t *testing.T) {
+func testNewHandlerTransportPlainHTTPLoopbackAcceptedWithoutOptIn(t *testing.T) {
 	for _, url := range []string{
 		"http://localhost:8080/v1/events",
 		"http://127.0.0.1:8080/v1/events",
@@ -58,7 +67,7 @@ func TestNewHandler_PlainHTTPLoopback_AcceptedWithoutOptIn(t *testing.T) {
 	}
 }
 
-func TestNewHandler_NonHTTPScheme_Rejected(t *testing.T) {
+func testNewHandlerTransportNonHTTPSchemeRejected(t *testing.T) {
 	_, err := ledgerly.NewHandler(fallbackRules(), newSpyHandler(true),
 		ledgerly.WithBufferDir(t.TempDir()),
 		ledgerly.WithEventsURL("ftp://ledgerly.example.com/v1/events"),

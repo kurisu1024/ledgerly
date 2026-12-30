@@ -77,7 +77,15 @@ func waitFor(t *testing.T, timeout time.Duration, cond func() bool) bool {
 	return cond()
 }
 
-func TestDelivery_MatchedEvent_ReachesServerAs202(t *testing.T) {
+func TestDelivery(t *testing.T) {
+	t.Run("MatchedEventReachesServerAs202", testDeliveryMatchedEventReachesServerAs202)
+	t.Run("CloseDrainsQueueAndLeavesBufferEmpty", testDeliveryCloseDrainsQueueAndLeavesBufferEmpty)
+	t.Run("SpillOnOutageThenOrderedReplay", testDeliverySpillOnOutageThenOrderedReplay)
+	t.Run("RestartReplayPreservesOriginalStamps", testDeliveryRestartReplayPreservesOriginalStamps)
+	t.Run("CloseTimeoutSpillsUndeliveredRecordsForReplay", testDeliveryCloseTimeoutSpillsUndeliveredRecordsForReplay)
+}
+
+func testDeliveryMatchedEventReachesServerAs202(t *testing.T) {
 	server := newCountingEventsServer(0)
 	defer server.Close()
 
@@ -94,7 +102,7 @@ func TestDelivery_MatchedEvent_ReachesServerAs202(t *testing.T) {
 	require.NoError(t, err, "Close: %v", err)
 }
 
-func TestDelivery_Close_DrainsQueueAndLeavesBufferEmpty(t *testing.T) {
+func testDeliveryCloseDrainsQueueAndLeavesBufferEmpty(t *testing.T) {
 	server := newCountingEventsServer(0)
 	defer server.Close()
 
@@ -112,7 +120,7 @@ func TestDelivery_Close_DrainsQueueAndLeavesBufferEmpty(t *testing.T) {
 	require.True(t, empty, "expected the disk buffer to be empty after a clean Close drains delivery")
 }
 
-func TestDelivery_SpillOnOutage_ThenOrderedReplay(t *testing.T) {
+func testDeliverySpillOnOutageThenOrderedReplay(t *testing.T) {
 	// The first two POSTs fail (simulated outage); delivery should spill
 	// them to disk and, once the outage clears, replay them in original
 	// order before resuming live delivery.
@@ -129,7 +137,7 @@ func TestDelivery_SpillOnOutage_ThenOrderedReplay(t *testing.T) {
 		"expected all 3 events to eventually be accepted after the outage clears, got %d", server.acceptedCount())
 }
 
-func TestDelivery_RestartReplay_PreservesOriginalStamps(t *testing.T) {
+func testDeliveryRestartReplayPreservesOriginalStamps(t *testing.T) {
 	bufferDir := t.TempDir()
 
 	// First instance: server unreachable, so the captured event should
@@ -163,7 +171,7 @@ func TestDelivery_RestartReplay_PreservesOriginalStamps(t *testing.T) {
 		"expected the restarted handler to replay the spilled event to the now-live server")
 }
 
-func TestDelivery_CloseTimeout_SpillsUndeliveredRecordsForReplay(t *testing.T) {
+func testDeliveryCloseTimeoutSpillsUndeliveredRecordsForReplay(t *testing.T) {
 	bufferDir := t.TempDir()
 
 	// A server that never responds until the client gives up: the sender
@@ -223,7 +231,7 @@ func TestDelivery_CloseTimeout_SpillsUndeliveredRecordsForReplay(t *testing.T) {
 	}
 }
 
-func TestBackoffDuration_DoublesAndCapsAtMax(t *testing.T) {
+func TestBackoffDurationDoublesAndCapsAtMax(t *testing.T) {
 	base := 100 * time.Millisecond
 	max := 800 * time.Millisecond
 
