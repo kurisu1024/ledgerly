@@ -171,6 +171,12 @@ func TestFetchBlocksByIDOtherTenantEmpty(t *testing.T) {
 	require.Equal(t, chainA.ID, owned[0].ID)
 	assert.Empty(t, fetchBlockA(tenantB), "tenant B, which holds a block of its own, fetched tenant A's block")
 	assert.Empty(t, fetchBlockA(uuid.New()), "a tenant that holds no block fetched tenant A's block")
+
+	// Tenant B's own block comes first, so the fetch goes on to tenant A's ID after a match.
+	mixed, err := store.FetchBlocks(ctx, tenantB, storage.FetchOptions{BlockIDs: []uuid.UUID{chainB.ID, chainA.ID}, Limit: 2})
+	require.NoError(t, err)
+	require.Len(t, mixed, 1, "tenant B asked for its own block and tenant A's, and must get only its own")
+	assert.Equal(t, chainB.ID, mixed[0].ID)
 }
 
 func TestWriteBlock_DuplicateChainRejected(t *testing.T) {
