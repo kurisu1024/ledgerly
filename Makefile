@@ -1,4 +1,16 @@
 
+# The rules behind these targets are in docs/go-guide.md, section 10.
+
+# golangci-lint runs from a pinned version, so every machine and CI use the same one.
+GOLANGCI_LINT = go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+
+# Lint reports only lines changed since this ref, because 30 older findings remain
+# (docs/go-guide-violations.md, group 12). `make lint LINT_BASE=` reports every line.
+LINT_BASE ?= origin/main
+LINT_NEW = $(if $(LINT_BASE),--new-from-merge-base=$(LINT_BASE),)
+
+.PHONY: ci
+ci: tidy lint test
 
 .PHONY: test
 test: test-go test-web test-sdk
@@ -10,7 +22,26 @@ test: test-go test-web test-sdk
 # target's behavior identical to before go.work existed.
 .PHONY: test-go
 test-go:
-	GOWORK=off go fmt ./... && GOWORK=off go vet ./... && GOWORK=off go test -v -p=1 -cover ./...
+	GOWORK=off go fmt ./... && GOWORK=off go vet ./... && GOWORK=off go test -v -p=1 -race -cover ./...
+
+# Fails when `go mod tidy` would change a go.mod or go.sum in either module.
+.PHONY: tidy
+tidy:
+	GOWORK=off go mod tidy
+	cd sdk/go && go mod tidy
+	git diff --exit-code -- go.mod go.sum sdk/go/go.mod sdk/go/go.sum
+
+.PHONY: lint
+lint:
+	GOWORK=off $(GOLANGCI_LINT) run $(LINT_NEW) ./...
+	cd sdk/go && $(GOLANGCI_LINT) run --config ../../.golangci.yml $(LINT_NEW) ./...
+
+# Advice only: Tiger's findings do not block a merge. Exits 127 when tiger is not installed.
+.PHONY: tiger
+tiger:
+	@command -v tiger >/dev/null 2>&1 || { echo "tiger is not installed: go install github.com/kapetan-io/tiger/cmd/tiger@latest"; exit 127; }
+	-GOWORK=off tiger check ./...
+	-cd sdk/go && tiger check ./...
 
 .PHONY: test-sdk
 test-sdk:

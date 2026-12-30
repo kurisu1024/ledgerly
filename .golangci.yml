@@ -1,0 +1,14 @@
+# golangci-lint v2 config. `make lint` runs it on both modules.
+# The rules and their reasons are in docs/go-guide.md, "Tooling".
+version: "2"
+
+linters:
+  # The default set stays on: errcheck, govet, ineffassign, staticcheck, unused.
+  enable:
+    - unparam
+    - gocritic
+  settings:
+    unparam:
+      # An exported function keeps a parameter it does not use yet,
+      # so that its signature stays stable for callers.
+      check-exported: false

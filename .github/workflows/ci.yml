@@ -11,6 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # make lint compares with origin/main, so it needs the history.
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.work
@@ -19,7 +22,7 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: make test
+      - run: make ci
 
   test-postgres:
     name: test-postgres

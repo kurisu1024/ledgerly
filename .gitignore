@@ -38,7 +38,9 @@ export.json
 # Built CLI binaries
 bin/
 
-.claude
+# Local Claude Code files stay out of git. The shared commands and agents are tracked.
+.claude/*
+!.claude/commands/
+!.claude/agents/
 .scratch
-docs/agents
 .tenant_id 

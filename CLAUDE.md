@@ -9,7 +9,8 @@ Ledgerly is an append-only, cryptographically verifiable audit-log API (multi-te
 ## Commands
 
 ```bash
-make test        # go fmt + go vet + go test -v -p=1 -cover ./...  (the canonical check)
+make ci          # tidy check + golangci-lint + make test  (the canonical check; CI runs it)
+make test        # go fmt + go vet + go test -v -p=1 -race -cover ./..., then web and SDK tests
 make run         # go run ./cmd/ledgerly/main.go  (serves on :8080; in-memory storage,
                  # or Postgres when LEDGERLY_POSTGRES_DSN is set — apply the schema first
                  # with `psql "$DSN" -f db/schema.sql`)
@@ -64,9 +65,8 @@ Tenant ID comes exclusively from the JWT claim, never from the request body (han
 
 ## Conventions
 
-- Server structs named `T` within their package (`http.T`, `service.T`) — follow that pattern.
-- Immutable domain ops: `AppendEvent(chain, e) EventChain` returns a new value rather than mutating; keep audit-domain functions in that style.
-- Errors: wrap with `fmt.Errorf("...: %w", err)`; handlers map errors to plain `http.Error` responses.
+- **Go: `docs/go-guide.md` is the single source of truth.** Read it before writing or reviewing Go here. It covers construction, naming, errors, goroutines, comments, tests and tooling, with the reason for each rule. This file does not repeat those rules.
+- Code that is older than the guide is listed in `docs/go-guide-violations.md`. Do not convert it in a pull request that does something else.
 - Commit style: short imperative subject lines, no strict conventional-commit prefixes.
 
 ## Agent skills
@@ -79,17 +79,20 @@ Issues live in this repo's GitHub Issues (`kurisu1024/ledgerly`) via the `gh` CL
 
 The five canonical labels, unmodified: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
 
-### Team roster — MANDATORY routing, not just for loops
+### Agent roster: how work on an issue moves
 
-**Any feature, bug fix, or refactor in this repo — interactive session or autonomous loop — MUST run through the pipeline in `docs/agents/team-roster.md`.** Read that file before starting substantive work; it names the agent (Agent tool `subagent_type`) for each stage: curate → plan (`deep-plan`) → build tests-first → review → fix → maintain, across the Go API, React frontend (`web/`), and CLI (`cmd/ledgerly-cli/`).
+**A feature, bug fix or refactor in this repo goes through the flow in `docs/agents/roster.md`.** Read that file before starting substantive work. One driver session runs `/drive-issue` for one issue and starts each stage with its command: `/stage-design`, `/stage-plan`, `/stage-build`, `/stage-review`. The commands are in `.claude/commands/`, and the builder and reviewer definitions are in `.claude/agents/`.
 
-Non-negotiable even when the prompt pulls the other way:
+What holds even when a prompt pulls the other way:
 
-- **Failing tests exist before implementation code.** `ecc:tdd-guide` (or equivalent RED pass) first; the implementer's brief is "make these tests pass."
-- **Review before merge**: `ecc:go-reviewer` / `react-reviewer` by surface; **any diff touching auth, JWT, tenant scoping, chain hashing, or the rules API additionally gets `ecc:security-reviewer`**. CRITICAL/HIGH findings block.
-- Direct-to-implementation is allowed only for trivial mechanical edits (typos, doc wording, one-line config) — never for anything with a runtime surface.
+- **Nothing starts before the owner's yes** to the four kickoff lines: Goal, Not doing, Done when, Check by.
+- **A failing test exists before the code that makes it pass.**
+- **A fresh reviewer reviews before merge.** A diff that touches auth, token handling, tenant scoping, chain hashing, the rules API or `.claude/` gets a second reviewer for the invariants. A Critical or Important finding blocks.
+- **The builder and the reviewer work against `docs/go-guide.md`**, not against generic Go skills.
+- Going straight to the change is allowed only for a typo, a wording change in a document, or a one-line config change.
+- A change under `web/` waits: no role builds or reviews that code yet.
 
-If you cannot spawn subagents in your context, follow the stages yourself in order and say so; do not skip stages silently.
+If you cannot start subagents or sessions in your context, follow the stages yourself in order and say so. Do not skip a stage without saying so.
 
 ### Domain docs
 
