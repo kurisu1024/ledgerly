@@ -244,3 +244,31 @@ func TestCreateEventIgnoresBodyTenantID(t *testing.T) {
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&leaked))
 	assert.Empty(t, leaked, "the event is stored under the tenant ID from the request body")
 }
+
+// An export by block ID never returns another tenant's block
+// (docs/go-guide.md, section 9).
+func TestExportEventsBlockIDOtherTenantEmpty(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	store := memory.New()
+	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), zap.NewNop())
+	defer closeServer(t, server)
+
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	tenantA, tenantB := uuid.New(), uuid.New()
+	blockA := writeChain(t, ctx, store, tenantA, asOfEventAt(tenantA, at, "project.create"))
+	// Tenant B holds a block of its own, so the store does not stop at an unknown tenant.
+	writeChain(t, ctx, store, tenantB, asOfEventAt(tenantB, at, "project.create"))
+
+	export := func(tenantID uuid.UUID) []Event {
+		w := exportAsOf(server, tenantID, "blockID="+blockA.ID.String())
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		var got []Event
+		require.NoError(t, json.NewDecoder(w.Body).Decode(&got))
+		return got
+	}
+
+	require.Len(t, export(tenantA), 1, "tenant A cannot export its own block, so the case below proves nothing")
+	assert.Empty(t, export(tenantB), "tenant B exported tenant A's block")
+}
