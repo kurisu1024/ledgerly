@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 	apihttp "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -198,5 +199,44 @@ func TestJWTNoKeyConfigured(t *testing.T) {
 		got := postEvent(t, server, unsigned)
 		require.Equal(t, http.StatusUnauthorized, got, "Expected 401: key configured must always verify, got %d", got)
 		t.Logf("\t%s\tKey configured → verification enforced despite dev flag", pass)
+	}
+}
+
+// Only RS256 is accepted. Every token here carries a valid signature from
+// the configured key, so its signing method is the only reason to refuse it.
+func TestJWTOnlyRS256Accepted(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	server := apihttp.New(ctx, memory.New(), memory.NewRules(), testConfig(), zap.NewNop())
+	defer closeServer(t, server)
+
+	sign := func(t *testing.T, method jwt.SigningMethod) string {
+		t.Helper()
+		now := time.Now()
+		token, err := jwt.NewWithClaims(method, jwt.MapClaims{
+			"tenant_id": uuid.New().String(),
+			"sub":       "test-user",
+			"iat":       now.Unix(),
+			"exp":       now.Add(time.Hour).Unix(),
+		}).SignedString(testKey)
+		require.NoError(t, err)
+		return token
+	}
+
+	require.Equal(t, http.StatusAccepted, postEvent(t, server, sign(t, jwt.SigningMethodRS256)),
+		"an RS256 token from the configured key is refused, so the cases below prove nothing")
+
+	refused := []jwt.SigningMethod{
+		jwt.SigningMethodRS384,
+		jwt.SigningMethodRS512,
+		jwt.SigningMethodPS256,
+		jwt.SigningMethodPS384,
+		jwt.SigningMethodPS512,
+	}
+	for _, method := range refused {
+		t.Run(method.Alg(), func(t *testing.T) {
+			assert.Equal(t, http.StatusUnauthorized, postEvent(t, server, sign(t, method)))
+		})
 	}
 }
