@@ -132,7 +132,3 @@ func (t *T) Close() error {
 	close(t.queue)
 	return nil
 }
-
-func (t *T) handle(pattern string, handler http.Handler) {
-	t.mux.Handle(pattern, handler)
-}

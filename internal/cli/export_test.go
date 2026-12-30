@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,17 +14,17 @@ import (
 	"github.com/kurisu1024/ledgerly/api/events"
 )
 
-func execExport(t *testing.T, deps Deps, args ...string) (stdout, stderr string, err error) {
+func execExport(t *testing.T, deps Deps, args ...string) (stdout string, err error) {
 	t.Helper()
 	root := NewRootCmd(deps)
 	root.SetArgs(append([]string{"export"}, args...))
 
-	var out, errOut bytes.Buffer
+	var out bytes.Buffer
 	root.SetOut(&out)
-	root.SetErr(&errOut)
+	root.SetErr(io.Discard)
 
 	err = root.Execute()
-	return out.String(), errOut.String(), err
+	return out.String(), err
 }
 
 func TestExportBlockIDQueryParam(t *testing.T) {
@@ -34,12 +35,12 @@ func TestExportBlockIDQueryParam(t *testing.T) {
 		gotPath = r.URL.Path
 		gotQuery = r.URL.Query().Get("blockID")
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode([]events.Event{sampleEvent()})
+		writeJSON(t, w, []events.Event{sampleEvent()})
 	}))
 	defer srv.Close()
 
 	blockID := "22222222-2222-2222-2222-222222222222"
-	_, _, err := execExport(t, Deps{HTTPClient: srv.Client()},
+	_, err := execExport(t, Deps{HTTPClient: srv.Client()},
 		"--server-url", srv.URL, "--token", "test-token", "--block-id", blockID)
 	if err != nil {
 		t.Fatalf("export returned error: %v", err)
@@ -59,11 +60,11 @@ func TestExportJSONRoundTripsBase64Hashes(t *testing.T) {
 	ev.EventHash = []byte{0xCA, 0xFE, 0xBA, 0xBE}
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode([]events.Event{ev})
+		writeJSON(t, w, []events.Event{ev})
 	}))
 	defer srv.Close()
 
-	stdout, _, err := execExport(t, Deps{HTTPClient: srv.Client()},
+	stdout, err := execExport(t, Deps{HTTPClient: srv.Client()},
 		"--server-url", srv.URL, "--token", "test-token", "-o", "json")
 	if err != nil {
 		t.Fatalf("export returned error: %v", err)
@@ -86,11 +87,11 @@ func TestExportJSONRoundTripsBase64Hashes(t *testing.T) {
 
 func TestExportTableOutputHasRowPerEvent(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode([]events.Event{sampleEvent(), sampleEvent()})
+		writeJSON(t, w, []events.Event{sampleEvent(), sampleEvent()})
 	}))
 	defer srv.Close()
 
-	stdout, _, err := execExport(t, Deps{HTTPClient: srv.Client()},
+	stdout, err := execExport(t, Deps{HTTPClient: srv.Client()},
 		"--server-url", srv.URL, "--token", "test-token", "-o", "table")
 	if err != nil {
 		t.Fatalf("export returned error: %v", err)
@@ -105,12 +106,12 @@ func TestExportTableOutputHasRowPerEvent(t *testing.T) {
 
 func TestExportWritesToOutFile(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode([]events.Event{sampleEvent()})
+		writeJSON(t, w, []events.Event{sampleEvent()})
 	}))
 	defer srv.Close()
 
 	outPath := filepath.Join(t.TempDir(), "export.json")
-	stdout, _, err := execExport(t, Deps{HTTPClient: srv.Client()},
+	stdout, err := execExport(t, Deps{HTTPClient: srv.Client()},
 		"--server-url", srv.URL, "--token", "test-token", "-o", "json", "--out", outPath)
 	if err != nil {
 		t.Fatalf("export returned error: %v", err)

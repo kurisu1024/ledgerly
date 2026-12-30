@@ -10,11 +10,10 @@ Measured on 2026-12-28 at commit `bb1c872`. Counts cover both modules unless a r
 
 A later group is easier when an earlier one is done.
 
-1. Lint findings (group 12). It is small, and it lets `make lint` report every line.
-2. Tests: groups 1 to 4. Tests through the public API make every later change safe to check.
-3. Construction and dependencies: groups 5 to 9.
-4. Errors: groups 10 and 11.
-5. Documentation: group 13.
+1. Tests: groups 1 to 4. Tests through the public API make every later change safe to check.
+2. Construction and dependencies: groups 5 to 9.
+3. Errors: groups 10 and 11.
+4. Documentation: group 13.
 
 ## Tests
 
@@ -49,8 +48,8 @@ No test uses testify. There are 597 calls to `t.Errorf`, `t.Fatalf`, `t.Fatal` o
 
 | Where | What |
 |---|---|
-| `service/service.go:27` | `init` builds the logger |
-| `service/service.go:34` | `panic` when the logger cannot be built |
+| `service/service.go:26` | `init` builds the logger |
+| `service/service.go:33` | `panic` when the logger cannot be built |
 | `cmd/ledgerly/main.go:15` | `panic` when the service fails to start |
 
 ### 6. Constructors and type names (guide 2.1, 3.1, 3.2)
@@ -58,13 +57,13 @@ No test uses testify. There are 597 calls to `t.Errorf`, `t.Fatalf`, `t.Fatal` o
 | Where | What |
 |---|---|
 | `api/http/http.go:14` | The server type is named `T` |
-| `service/service.go:60` | The service type is named `T` |
+| `service/service.go:59` | The service type is named `T` |
 | `api/http/http.go` | `New(ctx, stor, ruleStore, cfg, log)` takes five arguments, returns no error, and needs `DefaultConfig()` for its defaults |
-| `service/service.go:56` | `New()` takes no config. The port `:8080` and the dev-mode token setting are fixed in `Run` |
+| `service/service.go:55` | `New()` takes no config. The port `:8080` and the dev-mode token setting are fixed in `Run` |
 
 ### 7. The logger (guide 4.1)
 
-The server uses zap in five files: `service/service.go`, `api/http/http.go`, `api/http/auth.go`, `api/http/logger.go` and `internal/audit/worker.go`. The logger in `service` is a package-level variable. The SDK already uses slog.
+The server uses zap in six files: `service/service.go`, `api/http/http.go`, `api/http/auth.go`, `api/http/handlers.go`, `api/http/logger.go` and `internal/audit/worker.go`. The logger in `service` is a package-level variable. The SDK already uses slog.
 
 ### 8. The clock (guide 4.2, 8.7)
 
@@ -73,11 +72,11 @@ Seven direct calls to `time.Now()` outside tests.
 | Where | Used for |
 |---|---|
 | `internal/audit/events.go:23` | `OccurredAt` of a new event, which is hashed |
-| `api/http/rules.go:116`, `api/http/rules.go:202` | Rule timestamps |
+| `api/http/rules.go:116`, `api/http/rules.go:204` | Rule timestamps |
 | `api/http/logger.go:39` | Request duration |
 | `sdk/go/handler.go:221`, `sdk/go/handler.go:432`, `sdk/go/handler.go:457` | Start time, `OccurredAt` and log records in the SDK |
 
-Tiger also reports 4 places where a call runs for each entry of a map in an order that changes from run to run (TS-T02), for example `internal/audit/worker.go:141`.
+Tiger also reports 4 places where a call runs for each entry of a map in an order that changes from run to run (TS-T02), for example `internal/audit/worker.go:138`.
 
 ### 9. Goroutines (guide 6.1, 6.2)
 
@@ -86,8 +85,8 @@ Six bare `go` statements outside tests, and no package has a leak check.
 | Where | Owner today |
 |---|---|
 | `cmd/ledgerly/main.go:32` | None |
-| `service/service.go:106` | None |
-| `internal/audit/worker.go:67` | A `WaitGroup`, with `Add(1)` by hand |
+| `service/service.go:107` | None |
+| `internal/audit/worker.go:64` | A `WaitGroup`, with `Add(1)` by hand |
 | `sdk/go/handler.go:268` | Not checked |
 | `sdk/go/poller.go:94` | Not checked |
 | `sdk/go/seq.go:184` | Not checked |
@@ -96,27 +95,11 @@ Six bare `go` statements outside tests, and no package has a leak check.
 
 ### 10. Error wraps (guide 5.1, 5.2)
 
-151 calls to `fmt.Errorf` outside tests. None uses the `during X(): %w` form. Tiger reports 27 places that add text to an error from ledgerly's own module (TS-E09), for example `api/http/rules.go:269`. It also reports 72 places that drop an error with `_` (TS-E02), most of them in tests.
+155 calls to `fmt.Errorf` outside tests. Four use the `during X(): %w` form. Tiger reports 27 places that add text to an error from ledgerly's own module (TS-E09), for example `api/http/rules.go:271`. It also reports 72 places that drop an error with `_` (TS-E02), most of them in tests.
 
 ### 11. Client errors (guide 5.3)
 
-32 calls to `http.Error` in `api/http` choose a status and a text in place. `api/http/handlers.go:52` sends `err.Error()` to the client. This is the `api/http` refactor that the guide names as its own issue.
-
-## Lint
-
-### 12. golangci-lint findings
-
-30 findings in the root module and none in `sdk/go`, with `.golangci.yml` and golangci-lint v2.16.0.
-
-| Linter | Count | Example |
-|---|---|---|
-| errcheck | 19 | `api/http/handlers.go:69`: the result of `Encode` is not checked |
-| unused | 4 | `api/http/http.go:136`: `(*T).handle` is not used |
-| unparam | 3 | `internal/cli/verify.go:54`: `runVerify` does not use `deps` |
-| staticcheck | 3 | `internal/cli/events.go:58`: the type `io.Reader` can be left out |
-| gocritic | 1 | `api/http/rules.go:125`: an `append` result goes to a different slice |
-
-When these are fixed, change the default of `LINT_BASE` in the `Makefile` to empty, so that lint reports every line.
+32 calls to `http.Error` in `api/http` choose a status and a text in place. `api/http/handlers.go:53` sends `err.Error()` to the client. This is the `api/http` refactor that the guide names as its own issue.
 
 ## Documentation
 

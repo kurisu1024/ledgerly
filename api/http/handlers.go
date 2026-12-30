@@ -10,6 +10,7 @@ import (
 	"github.com/kurisu1024/ledgerly/api/events"
 	"github.com/kurisu1024/ledgerly/internal/audit"
 	"github.com/kurisu1024/ledgerly/internal/storage"
+	"go.uber.org/zap"
 )
 
 // maxEventBodyBytes caps POST /v1/events request bodies (issue #33). An
@@ -66,7 +67,7 @@ func (t *T) CreateEvent(w http.ResponseWriter, r *http.Request) {
 	// Return the created event (it will be processed asynchronously)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
-	json.NewEncoder(w).Encode(events.FromAuditEvent(auditEvent))
+	t.writeJSON(w, r, events.FromAuditEvent(auditEvent))
 }
 
 // ExportEvents handles GET requests to export all events for a specific tenant.
@@ -134,5 +135,13 @@ func (t *T) ExportEvents(w http.ResponseWriter, r *http.Request) {
 
 	// Return events as JSON
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(allEvents)
+	t.writeJSON(w, r, allEvents)
+}
+
+// writeJSON encodes v as the response body. It logs a failure, because by then
+// the response may already be partly sent.
+func (t *T) writeJSON(w http.ResponseWriter, r *http.Request, v any) {
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		t.logger.Warn("failed to write response body", zap.String("path", r.URL.Path), zap.Error(err))
+	}
 }

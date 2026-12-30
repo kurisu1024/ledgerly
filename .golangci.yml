@@ -12,3 +12,8 @@ linters:
       # An exported function keeps a parameter it does not use yet,
       # so that its signature stays stable for callers.
       check-exported: false
+
+issues:
+  # 0 means no cap. The defaults hide all but 3 findings with the same text.
+  max-issues-per-linter: 0
+  max-same-issues: 0

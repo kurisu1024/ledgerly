@@ -86,7 +86,7 @@ func (t *T) ListRules(w http.ResponseWriter, r *http.Request) {
 	sort.Slice(wire, func(i, j int) bool { return wire[i].ID < wire[j].ID })
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(apirules.RuleList{
+	t.writeJSON(w, r, apirules.RuleList{
 		SchemaVersion: domain.SchemaVersion,
 		Rules:         wire,
 	})
@@ -122,7 +122,9 @@ func (t *T) CreateRule(w http.ResponseWriter, r *http.Request) {
 		if len(current) >= domain.MaxRulesPerTenant {
 			return nil, domain.ErrTooManyRules
 		}
-		next := append(current, rule)
+		next := make([]domain.Rule, 0, len(current)+1)
+		next = append(next, current...)
+		next = append(next, rule)
 		if err := t.enqueueRuleAudit(tenantID, subject, domain.ActionRuleCreated, rule.ID, nil, &rule, next); err != nil {
 			return nil, err
 		}
@@ -135,7 +137,7 @@ func (t *T) CreateRule(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(apirules.FromDomain(rule))
+	t.writeJSON(w, r, apirules.FromDomain(rule))
 }
 
 // GetRule handles GET /v1/rules/{id}. Absent and cross-tenant rules are
@@ -160,7 +162,7 @@ func (t *T) GetRule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(apirules.FromDomain(rule))
+	t.writeJSON(w, r, apirules.FromDomain(rule))
 }
 
 // UpdateRule handles PUT /v1/rules/{id}. The path ID is authoritative; any
@@ -216,7 +218,7 @@ func (t *T) UpdateRule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(apirules.FromDomain(rule))
+	t.writeJSON(w, r, apirules.FromDomain(rule))
 }
 
 // DeleteRule handles DELETE /v1/rules/{id}.

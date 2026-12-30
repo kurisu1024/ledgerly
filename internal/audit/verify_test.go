@@ -9,11 +9,14 @@ import (
 	"github.com/kurisu1024/ledgerly/internal/audit"
 )
 
-// newVerifyTestChain builds a chain of n events for tenantID, always through
-// NewEventChain + AppendEvent — never hand-rolled hashes.
-func newVerifyTestChain(n int, tenantID uuid.UUID) audit.EventChain {
-	c := audit.NewEventChain(n)
-	for i := 0; i < n; i++ {
+// verifyChainSize is the number of events in each chain newVerifyTestChain builds.
+const verifyChainSize = 5
+
+// newVerifyTestChain builds a chain of verifyChainSize events for tenantID,
+// always through NewEventChain + AppendEvent — never hand-rolled hashes.
+func newVerifyTestChain(tenantID uuid.UUID) audit.EventChain {
+	c := audit.NewEventChain(verifyChainSize)
+	for i := 0; i < verifyChainSize; i++ {
 		a := maps.Clone(actor)
 		a["id"] = fmt.Sprintf("user-%v", i)
 		c = audit.AppendEvent(c, audit.NewEvent(tenantID, a, "project.create", resource, metadata))
@@ -22,8 +25,6 @@ func newVerifyTestChain(n int, tenantID uuid.UUID) audit.EventChain {
 }
 
 func TestVerifyChainReport(t *testing.T) {
-	const chainSize = 5
-
 	tests := []struct {
 		name  string
 		chain func() audit.EventChain
@@ -32,19 +33,19 @@ func TestVerifyChainReport(t *testing.T) {
 		{
 			name: "verified chain",
 			chain: func() audit.EventChain {
-				return newVerifyTestChain(chainSize, uuid.New())
+				return newVerifyTestChain(uuid.New())
 			},
 			want: audit.VerifyResult{
 				Status:      audit.StatusVerified,
 				Reason:      audit.ReasonNone,
 				FailedIndex: -1,
-				Length:      chainSize,
+				Length:      verifyChainSize,
 			},
 		},
 		{
 			name: "mutated action at index 2",
 			chain: func() audit.EventChain {
-				c := newVerifyTestChain(chainSize, uuid.New())
+				c := newVerifyTestChain(uuid.New())
 				c.Events[2].Action = "project.delete"
 				return c
 			},
@@ -52,13 +53,13 @@ func TestVerifyChainReport(t *testing.T) {
 				Status:      audit.StatusTampered,
 				Reason:      audit.ReasonHashMismatch,
 				FailedIndex: 2,
-				Length:      chainSize,
+				Length:      verifyChainSize,
 			},
 		},
 		{
 			name: "broken prev hash",
 			chain: func() audit.EventChain {
-				c := newVerifyTestChain(chainSize, uuid.New())
+				c := newVerifyTestChain(uuid.New())
 				c.Events[3].PrevHash = []byte("not-a-real-hash")
 				return c
 			},
@@ -66,13 +67,13 @@ func TestVerifyChainReport(t *testing.T) {
 				Status:      audit.StatusTampered,
 				Reason:      audit.ReasonLinkBroken,
 				FailedIndex: 3,
-				Length:      chainSize,
+				Length:      verifyChainSize,
 			},
 		},
 		{
 			name: "foreign chain id",
 			chain: func() audit.EventChain {
-				c := newVerifyTestChain(chainSize, uuid.New())
+				c := newVerifyTestChain(uuid.New())
 				c.Events[1].ChainID = uuid.New()
 				return c
 			},
@@ -80,13 +81,13 @@ func TestVerifyChainReport(t *testing.T) {
 				Status:      audit.StatusTampered,
 				Reason:      audit.ReasonForeignChain,
 				FailedIndex: 1,
-				Length:      chainSize,
+				Length:      verifyChainSize,
 			},
 		},
 		{
 			name: "second tenant mixed in",
 			chain: func() audit.EventChain {
-				c := newVerifyTestChain(chainSize, uuid.New())
+				c := newVerifyTestChain(uuid.New())
 				c.Events[4].TenantID = uuid.New()
 				return c
 			},
@@ -94,13 +95,13 @@ func TestVerifyChainReport(t *testing.T) {
 				Status:      audit.StatusTampered,
 				Reason:      audit.ReasonTenantMixed,
 				FailedIndex: 4,
-				Length:      chainSize,
+				Length:      verifyChainSize,
 			},
 		},
 		{
 			name: "empty chain",
 			chain: func() audit.EventChain {
-				return audit.NewEventChain(chainSize)
+				return audit.NewEventChain(verifyChainSize)
 			},
 			want: audit.VerifyResult{
 				Status:      audit.StatusUnverifiable,

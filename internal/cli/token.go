@@ -71,7 +71,9 @@ func runToken(cmd *cobra.Command, deps Deps, tenantID string, ttl time.Duration)
 	}
 	signature := base64.RawURLEncoding.EncodeToString([]byte("dummy-signature"))
 
-	fmt.Fprintln(cmd.ErrOrStderr(), "warning: UNSIGNED dev token — only valid against servers running with AllowUnverifiedJWT=true; never use in production")
-	fmt.Fprintln(cmd.OutOrStdout(), signingString+"."+signature)
+	// A warning that cannot be written must not stop the token from being printed.
+	_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "warning: UNSIGNED dev token — only valid against servers running with AllowUnverifiedJWT=true; never use in production")
+	// A failed write to stdout keeps exit code 0; returning the error would change it.
+	_, _ = fmt.Fprintln(cmd.OutOrStdout(), signingString+"."+signature)
 	return nil
 }

@@ -68,7 +68,7 @@ func TestJWTSignatureVerification(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	server := apihttp.New(ctx, memory.New(), memory.NewRules(), testConfig(), zap.NewNop())
-	defer server.Close()
+	defer closeServer(t, server)
 
 	tenantID := uuid.New()
 	validClaims := func() jwt.MapClaims {
@@ -179,7 +179,7 @@ func TestJWTNoKeyConfigured(t *testing.T) {
 		t.Log("\tWhen AllowUnverifiedJWT is false (production default)")
 		cfg := apihttp.DefaultConfig()
 		server := apihttp.New(ctx, memory.New(), memory.NewRules(), cfg, zap.NewNop())
-		defer server.Close()
+		defer closeServer(t, server)
 
 		if got := postEvent(t, server, unsigned); got != http.StatusUnauthorized {
 			t.Fatalf("\t%s\tExpected 401 with no key and no dev flag, got %d", fail, got)
@@ -192,7 +192,7 @@ func TestJWTNoKeyConfigured(t *testing.T) {
 		cfg := apihttp.DefaultConfig()
 		cfg.AllowUnverifiedJWT = true
 		server := apihttp.New(ctx, memory.New(), memory.NewRules(), cfg, zap.NewNop())
-		defer server.Close()
+		defer closeServer(t, server)
 
 		if got := postEvent(t, server, unsigned); got != http.StatusAccepted {
 			t.Fatalf("\t%s\tExpected 202 in dev mode, got %d", fail, got)
@@ -205,7 +205,7 @@ func TestJWTNoKeyConfigured(t *testing.T) {
 		cfg := testConfig()
 		cfg.AllowUnverifiedJWT = true
 		server := apihttp.New(ctx, memory.New(), memory.NewRules(), cfg, zap.NewNop())
-		defer server.Close()
+		defer closeServer(t, server)
 
 		if got := postEvent(t, server, unsigned); got != http.StatusUnauthorized {
 			t.Fatalf("\t%s\tExpected 401: key configured must always verify, got %d", fail, got)

@@ -22,7 +22,7 @@ type ChainVerifyResult struct {
 	Length      int    `json:"length"`
 }
 
-func newVerifyCmd(deps Deps) *cobra.Command {
+func newVerifyCmd() *cobra.Command {
 	var output string
 
 	cmd := &cobra.Command{
@@ -34,7 +34,7 @@ func newVerifyCmd(deps Deps) *cobra.Command {
 			if len(args) == 1 {
 				path = args[0]
 			}
-			return runVerify(cmd, deps, path, output)
+			return runVerify(cmd, path, output)
 		},
 	}
 
@@ -51,18 +51,19 @@ func newVerifyCmd(deps Deps) *cobra.Command {
 // failed-index, and reason), exit 2 on malformed JSON or other usage
 // errors. An empty input array is itself reported as a single unverifiable
 // result.
-func runVerify(cmd *cobra.Command, deps Deps, path, output string) error {
+func runVerify(cmd *cobra.Command, path, output string) error {
 	if output != "table" && output != "json" {
 		return &ExitError{Code: 2, Err: fmt.Errorf("verify: unknown output format %q (want table or json)", output)}
 	}
 
-	var input io.Reader = cmd.InOrStdin()
+	input := cmd.InOrStdin()
 	if path != "" && path != "-" {
 		f, err := os.Open(path)
 		if err != nil {
 			return &ExitError{Code: 2, Err: fmt.Errorf("verify: failed to open input file: %w", err)}
 		}
-		defer f.Close()
+		// The file is only read, so a close error cannot mean lost data.
+		defer func() { _ = f.Close() }()
 		input = f
 	}
 
@@ -153,9 +154,14 @@ func renderVerifyResults(w io.Writer, results []ChainVerifyResult, output string
 	}
 
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "CHAIN-ID\tSTATUS\tREASON\tFAILED-INDEX\tLENGTH")
+	if _, err := fmt.Fprintln(tw, "CHAIN-ID\tSTATUS\tREASON\tFAILED-INDEX\tLENGTH"); err != nil {
+		return fmt.Errorf("during fmt.Fprintln(): %w", err)
+	}
 	for _, r := range results {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\n", r.ChainID, r.Status, r.Reason, r.FailedIndex, r.Length)
+		if _, err := fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\n",
+			r.ChainID, r.Status, r.Reason, r.FailedIndex, r.Length); err != nil {
+			return fmt.Errorf("during fmt.Fprintf(): %w", err)
+		}
 	}
 	return tw.Flush()
 }
