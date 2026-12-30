@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	apihttp "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -204,4 +205,42 @@ func TestInvalidTenantID(t *testing.T) {
 		require.Equal(t, http.StatusUnauthorized, w.Code, "Expected status %d, got %d", http.StatusUnauthorized, w.Code)
 		t.Logf("\t%s\tCorrectly rejected invalid tenant ID with status %d\n", pass, w.Code)
 	}
+}
+
+// An event is stored under the tenant of the token. A tenant ID in the
+// request body is ignored (docs/go-guide.md, section 9).
+func TestCreateEventIgnoresBodyTenantID(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	server := apihttp.New(ctx, memory.New(), memory.NewRules(), testConfig(), zap.NewNop())
+	defer closeServer(t, server)
+
+	tokenTenant := uuid.New()
+	bodyTenant := uuid.New()
+	body := []byte(`{"tenant-id":"` + bodyTenant.String() + `","occurred-at":"2026-01-02T03:04:05Z",` +
+		`"action":"project.create","actor":{"id":"user1","type":"user"},"resource":{"type":"project","id":"p1"}}`)
+
+	w := doRawJSON(t, server, http.MethodPost, "/v1/events", tokenTenant, body)
+	require.Equal(t, http.StatusAccepted, w.Code, w.Body.String())
+
+	var accepted Event
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&accepted))
+	assert.Equal(t, tokenTenant.String(), accepted.TenantID, "the 202 response does not name the token's tenant")
+
+	require.NoError(t, server.Flush(ctx))
+
+	w = exportAsOf(server, tokenTenant, "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var stored []Event
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&stored))
+	if assert.Len(t, stored, 1, "the event is not stored under the token's tenant") {
+		assert.Equal(t, tokenTenant.String(), stored[0].TenantID)
+	}
+
+	w = exportAsOf(server, bodyTenant, "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var leaked []Event
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&leaked))
+	assert.Empty(t, leaked, "the event is stored under the tenant ID from the request body")
 }
