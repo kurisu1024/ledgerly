@@ -119,3 +119,42 @@ func TestFetchNonExistentBlock(t *testing.T) {
 	require.Error(t, err, "Expected error for non-existent block, got nil")
 	t.Logf("\t%s\tCorrectly returned error for non-existent block", pass)
 }
+
+// writeEmptyBlock stores a block with no events for tenantID and returns its ID.
+func writeEmptyBlock(t *testing.T, store storage.Storage, tenantID uuid.UUID) uuid.UUID {
+	t.Helper()
+	blockID := uuid.New()
+	err := store.WriteBlock(context.Background(), tenantID, storage.Block{ID: blockID, TenantID: tenantID})
+	require.NoError(t, err)
+	return blockID
+}
+
+// A block ID that a tenant does not hold is an error, also when the tenant
+// holds other blocks.
+func TestFetchBlockMissingForKnownTenant(t *testing.T) {
+	store := memory.New()
+	tenantID := uuid.New()
+	writeEmptyBlock(t, store, tenantID)
+
+	_, err := store.FetchBlock(context.Background(), tenantID, uuid.New())
+	require.Error(t, err)
+}
+
+// A block of another tenant is not found (docs/go-guide.md, section 9).
+func TestFetchBlockOtherTenantNotFound(t *testing.T) {
+	store := memory.New()
+	ctx := context.Background()
+	tenantA, tenantB, tenantC := uuid.New(), uuid.New(), uuid.New()
+	blockA := writeEmptyBlock(t, store, tenantA)
+	writeEmptyBlock(t, store, tenantB)
+
+	got, err := store.FetchBlock(ctx, tenantA, blockA)
+	require.NoError(t, err, "tenant A cannot fetch its own block, so the cases below prove nothing")
+	require.Equal(t, blockA, got.ID)
+
+	_, err = store.FetchBlock(ctx, tenantB, blockA)
+	assert.Error(t, err, "tenant B, which holds a block of its own, fetched tenant A's block")
+
+	_, err = store.FetchBlock(ctx, tenantC, blockA)
+	assert.Error(t, err, "tenant C, which holds no block, fetched tenant A's block")
+}

@@ -184,3 +184,53 @@ func TestETag_EmptySetIsStable(t *testing.T) {
 	require.NoError(t, err, "ETag: %v", err)
 	require.Equal(t, tag1, tag2, "expected empty rule set to always produce the same ETag, got %q vs %q", tag1, tag2)
 }
+
+// The canonical form of a rule set is fixed, byte for byte. ETags are made
+// from it, and each rule change writes it into the audit chain.
+func TestCanonicalJSONFixedForm(t *testing.T) {
+	tenantID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	set := []rules.Rule{
+		{
+			ID:            uuid.MustParse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"),
+			TenantID:      tenantID,
+			SchemaVersion: 1,
+			EventType:     "project.delete",
+			LevelAtLeast:  "warn",
+			Fields: []rules.FieldCond{
+				{Key: "resource.id", Op: rules.OpExists},
+				{Key: "actor.type", Op: rules.OpEquals, Value: "a&b"},
+			},
+			CreatedAt: time.Date(2026, 1, 2, 3, 4, 5, 600, time.UTC),
+			UpdatedAt: time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC),
+		},
+		{
+			ID:            uuid.MustParse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"),
+			TenantID:      tenantID,
+			SchemaVersion: 1,
+			EventType:     "project.update",
+			CreatedAt:     time.Date(2026, 3, 4, 7, 6, 7, 0, time.FixedZone("", 2*60*60)),
+			UpdatedAt:     time.Date(2026, 3, 4, 7, 6, 7, 0, time.FixedZone("", 2*60*60)),
+		},
+	}
+	const want = `[` +
+		`{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","tenant-id":"11111111-1111-4111-8111-111111111111",` +
+		`"schema-version":1,"event-type":"project.update","level-at-least":"","fields":[],` +
+		`"created-at":"2026-03-04T05:06:07Z","updated-at":"2026-03-04T05:06:07Z"},` +
+		`{"id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","tenant-id":"11111111-1111-4111-8111-111111111111",` +
+		`"schema-version":1,"event-type":"project.delete","level-at-least":"warn",` +
+		`"fields":[{"key":"resource.id","op":"exists","value":""},{"key":"actor.type","op":"equals","value":"a\u0026b"}],` +
+		`"created-at":"2026-01-02T03:04:05Z","updated-at":"2026-02-03T04:05:06Z"}` +
+		`]`
+
+	got, err := rules.CanonicalJSON(set)
+	require.NoError(t, err)
+	require.Equal(t, want, string(got), "The canonical form of a rule set changed. "+
+		"Before you change the expected string, check three things. "+
+		"1. The change is meant: every ETag that a client holds stops matching, and each client fetches its rules again. "+
+		"2. The audit events of rule changes written from now on carry the new form in old-rule and new-rule, next to events that carry the old form. "+
+		"3. The pull request says so, and the owner agreed.")
+
+	empty, err := rules.CanonicalJSON(nil)
+	require.NoError(t, err)
+	require.Equal(t, "[]", string(empty), "the canonical form of an empty rule set changed")
+}
