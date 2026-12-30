@@ -21,32 +21,6 @@ import (
 // in-memory backend.
 const EnvPostgresDSN = "LEDGERLY_POSTGRES_DSN"
 
-var log *zap.Logger
-
-func init() {
-	initLogger("dev")
-}
-
-func initLogger(env string) {
-	logger, err := newLogger(env)
-	if err != nil {
-		panic(err)
-	}
-	log = logger
-}
-
-func newLogger(env string) (*zap.Logger, error) {
-	var cfg zap.Config
-
-	if env == "production" {
-		cfg = zap.NewProductionConfig()
-	} else {
-		cfg = zap.NewDevelopmentConfig()
-	}
-
-	return cfg.Build()
-}
-
 // Service TODO: define service data structure and interface.
 type Service interface {
 	Run(ctx context.Context) error
@@ -60,6 +34,11 @@ type T struct{}
 
 // Run starts the HTTP server and listens for requests until context is cancelled
 func (s *T) Run(ctx context.Context) error {
+	log, err := zap.NewDevelopment()
+	if err != nil {
+		return fmt.Errorf("during zap.NewDevelopment(): %w", err)
+	}
+
 	// Pick the storage backend: Postgres when EnvPostgresDSN is set,
 	// in-memory otherwise. A set-but-broken DSN is a hard startup error —
 	// an audit log must never silently fall back to volatile storage.

@@ -12,7 +12,8 @@ import (
 
 func main() {
 	if err := runService(); err != nil {
-		panic(fmt.Errorf("service failed to start: %w", err))
+		fmt.Fprintf(os.Stderr, "service failed to start: %v\n", err)
+		os.Exit(1)
 	}
 }
 

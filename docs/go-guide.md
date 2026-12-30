@@ -51,7 +51,7 @@ Production code does not call `panic`. A function that can fail returns an error
 
 **Why:** a panic in a library takes the decision away from the caller. An audit log that stops with a stack trace cannot flush the events it has already accepted with a 202.
 
-Today `cmd/ledgerly/main.go:15` and `service/service.go:33` panic. `main` is the one place that may end the process. It prints the error and calls `os.Exit(1)`.
+`main` is the one place that may end the process. It prints the error and calls `os.Exit(1)` (`cmd/ledgerly/main.go:16`).
 
 ### 2.3 No setup in `init`
 
@@ -59,7 +59,7 @@ Today `cmd/ledgerly/main.go:15` and `service/service.go:33` panic. `main` is the
 
 **Why:** `init` runs when a package is imported, before `main` and before any test can change an input. It cannot return an error, so its only way to fail is a panic.
 
-Today `service/service.go:26` builds the logger in `init`, and that is where the panic in 2.2 comes from. One fix removes both.
+`service.Run` builds the logger and returns its error (`service/service.go:37`). Sections 2.1 and 4.1 say where the logger comes from in the end.
 
 An `init` that fills a fixed lookup table from constants is allowed. It has no input and cannot fail.
 
@@ -132,7 +132,7 @@ When the failed call is in ledgerly's own module, return its error without addin
 
 **Why:** the function that met the outside world already named the call. A second and third wrap give a message like "connecting: creating pool: during pgxpool.NewWithConfig(): ...". The added words say nothing the first wrap did not.
 
-So `service.Run` returns the error of `db.NewPool` as it is (`service/service.go:71` wraps it today).
+So `service.Run` returns the error of `db.NewPool` as it is (`service/service.go:50` wraps it today).
 
 ### 5.3 Errors a client reads are typed, and live in one package
 
@@ -165,7 +165,7 @@ func (w *Worker) Stop() {
 
 **Why:** the worker's last flush on shutdown is what keeps accepted events from being lost. If nothing waits for that goroutine, the process can exit in the middle of the flush.
 
-The worker already waits, with `wg.Add(1)` and `go w.start(ctx)` (`internal/audit/worker.go:63`). `wg.Go` does the same in one line and cannot miss the `Add`. The server's listen goroutine has no owner (`service/service.go:107`).
+The worker already waits, with `wg.Add(1)` and `go w.start(ctx)` (`internal/audit/worker.go:63`). `wg.Go` does the same in one line and cannot miss the `Add`. The server's listen goroutine has no owner (`service/service.go:86`).
 
 ### 6.2 A package that starts goroutines checks for leaks
 
@@ -185,7 +185,7 @@ A package's `doc.go` says what the package is for, what it guarantees, and what 
 
 A comment explains a reason the code cannot show: a constraint, an ordering that matters, a choice that looks wrong and is not. A comment does not repeat what the next line does.
 
-**Why:** `// Create HTTP server` over `server := &http.Server{` adds nothing and goes stale. The comment at `service/service.go:63` earns its place: it says a broken connection string must stop startup, because an audit log must not fall back to memory without saying so.
+**Why:** `// Create HTTP server` over `server := &http.Server{` adds nothing and goes stale. The comment at `service/service.go:42` earns its place: it says a broken connection string must stop startup, because an audit log must not fall back to memory without saying so.
 
 This guide does not ban comments inside a file. Ledgerly has comments that carry real warnings, and section 7.3 says where those should end up.
 
