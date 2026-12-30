@@ -139,3 +139,22 @@ func TestFetchBlockMissingForKnownTenant(t *testing.T) {
 	_, err := store.FetchBlock(context.Background(), tenantID, uuid.New())
 	require.Error(t, err)
 }
+
+// A block of another tenant is not found (docs/go-guide.md, section 9).
+func TestFetchBlockOtherTenantNotFound(t *testing.T) {
+	store := memory.New()
+	ctx := context.Background()
+	tenantA, tenantB, tenantC := uuid.New(), uuid.New(), uuid.New()
+	blockA := writeEmptyBlock(t, store, tenantA)
+	writeEmptyBlock(t, store, tenantB)
+
+	got, err := store.FetchBlock(ctx, tenantA, blockA)
+	require.NoError(t, err, "tenant A cannot fetch its own block, so the cases below prove nothing")
+	require.Equal(t, blockA, got.ID)
+
+	_, err = store.FetchBlock(ctx, tenantB, blockA)
+	assert.Error(t, err, "tenant B, which holds a block of its own, fetched tenant A's block")
+
+	_, err = store.FetchBlock(ctx, tenantC, blockA)
+	assert.Error(t, err, "tenant C, which holds no block, fetched tenant A's block")
+}
