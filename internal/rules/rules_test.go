@@ -207,14 +207,14 @@ func TestCanonicalJSONFixedForm(t *testing.T) {
 			ID:            uuid.MustParse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"),
 			TenantID:      tenantID,
 			SchemaVersion: 1,
-			EventType:     "project.create",
+			EventType:     "project.update",
 			CreatedAt:     time.Date(2026, 3, 4, 7, 6, 7, 0, time.FixedZone("", 2*60*60)),
 			UpdatedAt:     time.Date(2026, 3, 4, 7, 6, 7, 0, time.FixedZone("", 2*60*60)),
 		},
 	}
 	const want = `[` +
 		`{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","tenant-id":"11111111-1111-4111-8111-111111111111",` +
-		`"schema-version":1,"event-type":"project.create","level-at-least":"","fields":[],` +
+		`"schema-version":1,"event-type":"project.update","level-at-least":"","fields":[],` +
 		`"created-at":"2026-03-04T05:06:07Z","updated-at":"2026-03-04T05:06:07Z"},` +
 		`{"id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","tenant-id":"11111111-1111-4111-8111-111111111111",` +
 		`"schema-version":1,"event-type":"project.delete","level-at-least":"warn",` +
@@ -229,4 +229,8 @@ func TestCanonicalJSONFixedForm(t *testing.T) {
 		"1. The change is meant: every ETag that a client holds stops matching, and each client fetches its rules again. "+
 		"2. The audit events of rule changes written from now on carry the new form in old-rule and new-rule, next to events that carry the old form. "+
 		"3. The pull request says so, and the owner agreed.")
+
+	empty, err := rules.CanonicalJSON(nil)
+	require.NoError(t, err)
+	require.Equal(t, "[]", string(empty), "the canonical form of an empty rule set changed")
 }
