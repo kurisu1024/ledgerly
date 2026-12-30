@@ -86,7 +86,7 @@ Tiger is advice. No group in this list covers these findings, unless a row says 
 | TS-S18 | 2 | 0 | A direct `panic`. Both are in test helpers |
 | TS-D06, TS-D07 | 5 | 1 | A skipped test, or a kind of finding with no row in `tiger.budget.yaml` |
 | TS-L05 | 2 | 0 | A constructor declared before its type |
-| TS-T12 | 3 | 1 | A test file in the package it tests. All four are the `export_test.go` files, which guide 8.3 asks for |
+| TS-T12 | 4 | 1 | A test file in the package it tests. All five are the `export_test.go` files, which guide 8.3 asks for |
 | Others | 2 | 9 | TS-L15 and TS-L16 in the root module. TS-T10, TS-N08, TS-S23, TS-S06, TS-S01, TS-C12 in the SDK, one to three each |
 
-Totals from `tiger check ./...`: 392 in the root module and 218 in `sdk/go`.
+Totals from `tiger check ./...`: 393 in the root module and 218 in `sdk/go`.
