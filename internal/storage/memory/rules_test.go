@@ -8,7 +8,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kurisu1024/ledgerly/internal/rules"
+	"github.com/kurisu1024/ledgerly/internal/storage"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
+	"github.com/kurisu1024/ledgerly/internal/storage/storagetest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -21,6 +23,11 @@ func newRule(tenantID uuid.UUID) rules.Rule {
 		EventType:     "project.delete",
 		LevelAtLeast:  "error",
 	}
+}
+
+// The rules of storage.RuleStore are in package storagetest.
+func TestRuleStore(t *testing.T) {
+	storagetest.RunRuleStore(t, func(*testing.T) storage.RuleStore { return memory.NewRules() })
 }
 
 func TestRules(t *testing.T) {
