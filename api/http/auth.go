@@ -5,13 +5,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 type contextKey string
@@ -65,7 +65,7 @@ func (t *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		if err != nil {
 			// Generic response to the caller; full detail server-side.
 			t.logger.Warn("rejected JWT",
-				zap.Error(err), zap.String("remote_addr", r.RemoteAddr))
+				slog.Any("error", err), slog.String("remote_addr", r.RemoteAddr))
 			http.Error(w, "Invalid token", http.StatusUnauthorized)
 			return
 		}
@@ -74,7 +74,7 @@ func (t *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		tenantID, err := uuid.Parse(claims.TenantID)
 		if err != nil {
 			t.logger.Warn("rejected JWT: invalid tenant ID claim",
-				zap.Error(err), zap.String("remote_addr", r.RemoteAddr))
+				slog.Any("error", err), slog.String("remote_addr", r.RemoteAddr))
 			http.Error(w, "Invalid tenant ID in token", http.StatusUnauthorized)
 			return
 		}

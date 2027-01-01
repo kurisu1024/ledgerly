@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -18,7 +19,6 @@ import (
 	apihttp "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 )
 
 // TestAuthMiddlewarePropagatesSubject pins the ADR-0002 requirement that
@@ -32,7 +32,7 @@ func TestAuthMiddlewarePropagatesSubject(t *testing.T) {
 	defer cancel()
 	cfg := apihttp.Config{}
 	cfg.JWTPublicKey = &key.PublicKey
-	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), slog.New(slog.DiscardHandler)
 	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 

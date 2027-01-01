@@ -3,6 +3,7 @@ package http_test
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"sync"
 	"testing"
@@ -13,7 +14,6 @@ import (
 	"github.com/kurisu1024/ledgerly/internal/storage"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 )
 
 // ctxRespectingStorage wraps an in-memory-style store but refuses writes
@@ -71,7 +71,7 @@ func testChainWriterSurvivesParentContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	store := &ctxRespectingStorage{}
-	logger, _ := zap.NewDevelopment()
+	logger := slog.Default()
 
 	cfg := apihttp.Config{
 		QueueSize:     100,
@@ -136,7 +136,7 @@ var _ storage.Storage = (*hangingStorage)(nil)
 func testChainWriterShutdownFlushIsBounded(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
-	logger, _ := zap.NewDevelopment()
+	logger := slog.Default()
 
 	cfg := apihttp.Config{
 		QueueSize:     100,

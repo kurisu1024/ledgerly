@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -14,7 +15,6 @@ import (
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 )
 
 func TestCreateEvent(t *testing.T) {
@@ -28,7 +28,7 @@ func testCreateEventAccepted(t *testing.T) {
 	defer cancel()
 
 	store := memory.New()
-	logger, _ := zap.NewDevelopment()
+	logger := slog.Default()
 	cfg := testConfig()
 	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
 	server := newServer(t, ctx, cfg)
@@ -95,7 +95,7 @@ func testExportEventsReturnsCreatedEvent(t *testing.T) {
 	defer cancel()
 
 	store := memory.New()
-	logger, _ := zap.NewDevelopment()
+	logger := slog.Default()
 	cfg := testConfig()
 	cfg.FlushInterval = 100 * time.Millisecond
 	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
@@ -163,7 +163,7 @@ func TestMissingAuthHeader(t *testing.T) {
 	defer cancel()
 
 	store := memory.New()
-	logger, _ := zap.NewDevelopment()
+	logger := slog.Default()
 	cfg := testConfig()
 	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
 	server := newServer(t, ctx, cfg)
@@ -190,7 +190,7 @@ func TestInvalidTenantID(t *testing.T) {
 	defer cancel()
 
 	store := memory.New()
-	logger, _ := zap.NewDevelopment()
+	logger := slog.Default()
 	cfg := testConfig()
 	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
 	server := newServer(t, ctx, cfg)
@@ -227,7 +227,7 @@ func testCreateEventIgnoresBodyTenantID(t *testing.T) {
 	defer cancel()
 
 	cfg := testConfig()
-	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), slog.New(slog.DiscardHandler)
 	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
@@ -268,7 +268,7 @@ func testExportEventsBlockIDOtherTenantEmpty(t *testing.T) {
 
 	store := memory.New()
 	cfg := testConfig()
-	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), zap.NewNop()
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), slog.New(slog.DiscardHandler)
 	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 

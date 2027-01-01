@@ -6,12 +6,12 @@ import (
 	"crypto/rsa"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/kurisu1024/ledgerly/internal/audit"
 	"github.com/kurisu1024/ledgerly/internal/storage"
-	"go.uber.org/zap"
 )
 
 type Server struct {
@@ -21,7 +21,7 @@ type Server struct {
 	ruleStore    storage.RuleStore
 	queue        chan audit.Event
 	worker       audit.Worker
-	logger       *zap.Logger
+	logger       *slog.Logger
 	jwtPublicKey *rsa.PublicKey // Public key for JWT verification
 	// allowUnverifiedJWT accepts decode-only tokens when no public key is
 	// configured. Dev mode only; never the default.
@@ -39,7 +39,7 @@ type Config struct {
 	// RuleStore holds the alert rules. Required.
 	RuleStore storage.RuleStore
 	// Log receives the server's log lines. Nil means no logging.
-	Log *zap.Logger
+	Log *slog.Logger
 	// QueueSize is how many accepted events can wait for the worker. Zero
 	// means 1000.
 	QueueSize int
@@ -87,7 +87,7 @@ func (conf Config) withDefaults() (Config, error) {
 		conf.WriteTimeout = storage.DefaultWriteTimeout
 	}
 	if conf.Log == nil {
-		conf.Log = zap.NewNop()
+		conf.Log = slog.New(slog.DiscardHandler)
 	}
 	return conf, nil
 }

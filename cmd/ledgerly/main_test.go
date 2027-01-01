@@ -132,8 +132,8 @@ func requireCleanStop(t *testing.T, sig os.Signal) {
 		}
 	}
 	require.True(t, ready, "the server did not start, stderr:\n%s", seen.String())
-	assert.Contains(t, seen.String(), "JWT signature verification DISABLED")
-	assert.Contains(t, seen.String(), `"addr": "127.0.0.1:0"`)
+	assert.Contains(t, seen.String(), " WARN JWT signature verification DISABLED")
+	assert.Contains(t, seen.String(), " INFO Starting HTTP server addr=127.0.0.1:0\n")
 
 	require.NoError(t, cmd.Process.Signal(sig))
 	rest, err := io.ReadAll(stderr)
@@ -144,7 +144,7 @@ func requireCleanStop(t *testing.T, sig os.Signal) {
 	require.NoError(t, err, "stderr after the signal:\n%s", rest)
 	assert.Equal(t, 0, cmd.ProcessState.ExitCode())
 	assert.Contains(t, stdout.String(), "Received signal "+sig.String()+", shutting down gracefully...")
-	assert.Contains(t, string(rest), "Shutting down HTTP server")
+	assert.Contains(t, string(rest), " INFO Shutting down HTTP server\n")
 	// Closing the handler stops the worker, which does the last flush.
-	assert.Contains(t, string(rest), "stopping worker")
+	assert.Contains(t, string(rest), " INFO stopping worker category=worker-")
 }

@@ -3,6 +3,7 @@ package http_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,7 +17,6 @@ import (
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 )
 
 func TestNew(t *testing.T) {
@@ -52,7 +52,7 @@ func testNewDefaults(t *testing.T) {
 }
 
 func testNewSetValuesKept(t *testing.T) {
-	log := zap.NewNop()
+	log := slog.New(slog.DiscardHandler)
 	set := workingConfig()
 	set.Log, set.QueueSize, set.ChainSize = log, 7, 3
 	set.FlushInterval, set.WriteTimeout = time.Minute, time.Second

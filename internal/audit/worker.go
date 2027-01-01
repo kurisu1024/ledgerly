@@ -3,11 +3,11 @@ package audit
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // ErrWorkerStopped is returned by Flush when the worker is no longer running.
@@ -25,12 +25,12 @@ type Worker interface {
 }
 
 func NewBatchInsertWorker(chainSize int, timeout time.Duration, chainWriter EventChainWriter, q chan Event,
-	log *zap.Logger) Worker {
+	log *slog.Logger) Worker {
 	return &batchInsertWorker{
 		queue:     q,
 		chainSize: chainSize,
 		timeout:   timeout,
-		logger:    log.With(zap.String("category", "worker-"+uuid.New().String())),
+		logger:    log.With(slog.String("category", "worker-"+uuid.New().String())),
 		w:         chainWriter,
 		flushCh:   make(chan chan struct{}),
 		stopped:   make(chan struct{}),
@@ -44,7 +44,7 @@ type batchInsertWorker struct {
 	cancel    context.CancelFunc
 	flushCh   chan chan struct{}
 	stopped   chan struct{}
-	logger    *zap.Logger
+	logger    *slog.Logger
 	wg        sync.WaitGroup
 	w         EventChainWriter
 }
@@ -161,7 +161,7 @@ func (w *batchInsertWorker) ingest(chainMap map[string]EventChain, event Event) 
 // TODO: Move to using somethin like temporal for durable executions.
 func (w *batchInsertWorker) write(chain EventChain) {
 	if err := w.w.Write(chain); err != nil {
-		w.logger.Error("failed to write batch", zap.Error(err))
+		w.logger.Error("failed to write batch", slog.Any("error", err))
 	}
 }
 

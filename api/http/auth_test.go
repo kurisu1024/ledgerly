@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -21,7 +22,6 @@ import (
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 )
 
 func mustGenerateKey(t *testing.T) *rsa.PrivateKey {
@@ -74,7 +74,7 @@ func testJWTSignatureVerification(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	cfg := testConfig()
-	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), slog.New(slog.DiscardHandler)
 	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
@@ -177,7 +177,7 @@ func testJWTNoKeyConfigured(t *testing.T) {
 	{
 		t.Log("\tWhen AllowUnverifiedJWT is false (production default)")
 		cfg := apihttp.Config{}
-		cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+		cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), slog.New(slog.DiscardHandler)
 		server := newServer(t, ctx, cfg)
 		defer closeServer(t, server)
 
@@ -190,7 +190,7 @@ func testJWTNoKeyConfigured(t *testing.T) {
 		t.Log("\tWhen AllowUnverifiedJWT is true (dev mode)")
 		cfg := apihttp.Config{}
 		cfg.AllowUnverifiedJWT = true
-		cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+		cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), slog.New(slog.DiscardHandler)
 		server := newServer(t, ctx, cfg)
 		defer closeServer(t, server)
 
@@ -203,7 +203,7 @@ func testJWTNoKeyConfigured(t *testing.T) {
 		t.Log("\tWhen a key is set, the dev flag must not bypass verification")
 		cfg := testConfig()
 		cfg.AllowUnverifiedJWT = true
-		cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+		cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), slog.New(slog.DiscardHandler)
 		server := newServer(t, ctx, cfg)
 		defer closeServer(t, server)
 
@@ -220,7 +220,7 @@ func testJWTOnlyRS256Accepted(t *testing.T) {
 	defer cancel()
 
 	cfg := testConfig()
-	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), slog.New(slog.DiscardHandler)
 	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -14,7 +15,6 @@ import (
 	"github.com/kurisu1024/ledgerly/internal/storage"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"github.com/kurisu1024/ledgerly/internal/storage/postgres"
-	"go.uber.org/zap"
 )
 
 // EnvPostgresDSN names the environment variable that cmd/ledgerly reads into
@@ -23,10 +23,10 @@ const EnvPostgresDSN = "LEDGERLY_POSTGRES_DSN"
 
 // Config holds the settings of a Service.
 type Config struct {
-	Log                *zap.Logger // nil means zap's development logger
-	ListenAddr         string      // empty means ":8080"
-	PostgresDSN        string      // empty means the in-memory backend
-	AllowUnverifiedJWT bool        // for local development only
+	Log                *slog.Logger // nil means slog.Default()
+	ListenAddr         string       // empty means ":8080"
+	PostgresDSN        string       // empty means the in-memory backend
+	AllowUnverifiedJWT bool         // for local development only
 }
 
 // Service is the ledgerly server with its storage backend.
@@ -41,13 +41,7 @@ type Service struct {
 // that does not call Run calls Close.
 func New(ctx context.Context, conf Config) (*Service, error) {
 	conf.ListenAddr = cmp.Or(conf.ListenAddr, ":8080")
-	if conf.Log == nil {
-		log, err := zap.NewDevelopment()
-		if err != nil {
-			return nil, fmt.Errorf("during zap.NewDevelopment(): %w", err)
-		}
-		conf.Log = log
-	}
+	conf.Log = cmp.Or(conf.Log, slog.Default())
 
 	s := &Service{conf: conf}
 	// Pick the storage backend: Postgres when PostgresDSN is set, in-memory
@@ -62,11 +56,11 @@ func New(ctx context.Context, conf Config) (*Service, error) {
 		s.pool = pool
 		s.storage = postgres.New(pool)
 		s.ruleStore = postgres.NewRules(pool)
-		conf.Log.Info("using postgres storage backend", zap.String("env", EnvPostgresDSN))
+		conf.Log.Info("using postgres storage backend", slog.String("env", EnvPostgresDSN))
 	} else {
 		s.storage = memory.New()
 		s.ruleStore = memory.NewRules()
-		conf.Log.Info("using in-memory storage backend", zap.String("env", EnvPostgresDSN+" not set"))
+		conf.Log.Info("using in-memory storage backend", slog.String("env", EnvPostgresDSN+" not set"))
 	}
 	return s, nil
 }
@@ -98,7 +92,7 @@ func (s *Service) Run(ctx context.Context) error {
 	}
 	defer func() {
 		if err := handler.Close(); err != nil {
-			log.Error("failed to close the HTTP handler", zap.Error(err))
+			log.Error("failed to close the HTTP handler", slog.Any("error", err))
 		}
 	}()
 
@@ -113,7 +107,7 @@ func (s *Service) Run(ctx context.Context) error {
 
 	// Start server in goroutine
 	go func() {
-		log.Info("Starting HTTP server", zap.String("addr", server.Addr))
+		log.Info("Starting HTTP server", slog.String("addr", server.Addr))
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errChan <- err
 		}
