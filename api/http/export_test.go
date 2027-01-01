@@ -9,7 +9,7 @@ import (
 // It is compiled only for tests.
 
 // AuthMiddleware wraps next with the server's token check.
-func (t *T) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
+func (t *Server) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return t.authMiddleware(next)
 }
 

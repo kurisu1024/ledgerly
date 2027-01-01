@@ -58,7 +58,7 @@ func testConfig() apihttp.Config {
 }
 
 // closeServer closes the server and fails the test if Close reports an error.
-func closeServer(t *testing.T, server *apihttp.T) {
+func closeServer(t *testing.T, server *apihttp.Server) {
 	t.Helper()
 	err := server.Close()
 	assert.NoError(t, err, "server.Close(): %v", err)

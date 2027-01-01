@@ -53,7 +53,7 @@ func writeChain(t *testing.T, ctx context.Context, store storage.Storage, tenant
 
 // exportAsOf issues GET /v1/export with the given query string (may be
 // empty) and returns the raw recorder.
-func exportAsOf(server *apihttp.T, tenantID uuid.UUID, query string) *httptest.ResponseRecorder {
+func exportAsOf(server *apihttp.Server, tenantID uuid.UUID, query string) *httptest.ResponseRecorder {
 	url := "/v1/export"
 	if query != "" {
 		url += "?" + query

@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 )
 
-type T struct {
+type Server struct {
 	mux          *http.ServeMux
 	handler      http.Handler // Wrapped handler with middleware
 	storage      storage.Storage
@@ -25,7 +25,7 @@ type T struct {
 	allowUnverifiedJWT bool
 }
 
-func (t *T) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (t *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	t.handler.ServeHTTP(w, r)
 }
 
@@ -61,7 +61,7 @@ func DefaultConfig() Config {
 
 // New creates a new HTTP server with the provided storage backend and configuration.
 // It starts a worker to process events asynchronously.
-func New(ctx context.Context, stor storage.Storage, ruleStore storage.RuleStore, cfg Config, logger *zap.Logger) *T {
+func New(ctx context.Context, stor storage.Storage, ruleStore storage.RuleStore, cfg Config, logger *zap.Logger) *Server {
 	queue := make(chan audit.Event, cfg.QueueSize)
 
 	// Create chain writer that writes to storage. The writer's ctx must
@@ -84,7 +84,7 @@ func New(ctx context.Context, stor storage.Storage, ruleStore storage.RuleStore,
 
 	mux := http.NewServeMux()
 
-	t := &T{
+	t := &Server{
 		mux:                mux,
 		storage:            stor,
 		ruleStore:          ruleStore,
@@ -121,12 +121,12 @@ func New(ctx context.Context, stor storage.Storage, ruleStore storage.RuleStore,
 
 // Flush persists every event accepted before the call. It blocks until the
 // worker has written the events or ctx expires.
-func (t *T) Flush(ctx context.Context) error {
+func (t *Server) Flush(ctx context.Context) error {
 	return t.worker.Flush(ctx)
 }
 
 // Close gracefully shuts down the server, stopping the worker and closing the queue.
-func (t *T) Close() error {
+func (t *Server) Close() error {
 	t.logger.Info("shutting down HTTP server")
 	t.worker.Stop()
 	close(t.queue)

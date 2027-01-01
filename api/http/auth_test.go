@@ -47,7 +47,7 @@ func createUnsignedJWT(tenantID uuid.UUID) string {
 		base64.RawURLEncoding.EncodeToString([]byte("dummy-signature")))
 }
 
-func postEvent(t *testing.T, server *apihttp.T, token string) int {
+func postEvent(t *testing.T, server *apihttp.Server, token string) int {
 	t.Helper()
 	event := Event{
 		OccurredAt: time.Now().UTC(),

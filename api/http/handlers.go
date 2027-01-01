@@ -22,7 +22,7 @@ const maxEventBodyBytes = 1 << 20
 // CreateEvent handles POST requests to create a new event for a specific tenant.
 // URL format: POST /v1/events
 // Tenant ID is extracted from JWT token via auth middleware
-func (t *T) CreateEvent(w http.ResponseWriter, r *http.Request) {
+func (t *Server) CreateEvent(w http.ResponseWriter, r *http.Request) {
 	// Extract tenant ID from context (set by auth middleware)
 	tenantID, err := getTenantID(r.Context())
 	if err != nil {
@@ -81,7 +81,7 @@ func (t *T) CreateEvent(w http.ResponseWriter, r *http.Request) {
 // Chains whose cut is empty are omitted entirely. Only flushed blocks are
 // visible: an event accepted with 202 but not yet flushed never appears,
 // regardless of as-of.
-func (t *T) ExportEvents(w http.ResponseWriter, r *http.Request) {
+func (t *Server) ExportEvents(w http.ResponseWriter, r *http.Request) {
 	// Extract tenant ID from context (set by auth middleware)
 	tenantID, err := getTenantID(r.Context())
 	if err != nil {
@@ -140,7 +140,7 @@ func (t *T) ExportEvents(w http.ResponseWriter, r *http.Request) {
 
 // writeJSON encodes v as the response body. It logs a failure, because by then
 // the response may already be partly sent.
-func (t *T) writeJSON(w http.ResponseWriter, r *http.Request, v any) {
+func (t *Server) writeJSON(w http.ResponseWriter, r *http.Request, v any) {
 	if err := json.NewEncoder(w).Encode(v); err != nil {
 		t.logger.Warn("failed to write response body", zap.String("path", r.URL.Path), zap.Error(err))
 	}

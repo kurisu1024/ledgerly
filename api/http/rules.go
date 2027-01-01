@@ -54,7 +54,7 @@ func decodeRuleBody(w http.ResponseWriter, r *http.Request) (wire apirules.Rule,
 }
 
 // ListRules handles GET /v1/rules.
-func (t *T) ListRules(w http.ResponseWriter, r *http.Request) {
+func (t *Server) ListRules(w http.ResponseWriter, r *http.Request) {
 	tenantID, err := getTenantID(r.Context())
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -94,7 +94,7 @@ func (t *T) ListRules(w http.ResponseWriter, r *http.Request) {
 
 // CreateRule handles POST /v1/rules. The rule ID is server-assigned; any
 // client-supplied ID is ignored.
-func (t *T) CreateRule(w http.ResponseWriter, r *http.Request) {
+func (t *Server) CreateRule(w http.ResponseWriter, r *http.Request) {
 	tenantID, err := getTenantID(r.Context())
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -142,7 +142,7 @@ func (t *T) CreateRule(w http.ResponseWriter, r *http.Request) {
 
 // GetRule handles GET /v1/rules/{id}. Absent and cross-tenant rules are
 // indistinguishable: both 404.
-func (t *T) GetRule(w http.ResponseWriter, r *http.Request) {
+func (t *Server) GetRule(w http.ResponseWriter, r *http.Request) {
 	tenantID, err := getTenantID(r.Context())
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -167,7 +167,7 @@ func (t *T) GetRule(w http.ResponseWriter, r *http.Request) {
 
 // UpdateRule handles PUT /v1/rules/{id}. The path ID is authoritative; any
 // ID in the body is ignored.
-func (t *T) UpdateRule(w http.ResponseWriter, r *http.Request) {
+func (t *Server) UpdateRule(w http.ResponseWriter, r *http.Request) {
 	tenantID, err := getTenantID(r.Context())
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -222,7 +222,7 @@ func (t *T) UpdateRule(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteRule handles DELETE /v1/rules/{id}.
-func (t *T) DeleteRule(w http.ResponseWriter, r *http.Request) {
+func (t *Server) DeleteRule(w http.ResponseWriter, r *http.Request) {
 	tenantID, err := getTenantID(r.Context())
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -265,7 +265,7 @@ func (t *T) DeleteRule(w http.ResponseWriter, r *http.Request) {
 // queue errors, which aborts the whole mutation. Metadata carries the
 // canonical JSON of the old and/or new rule and the post-mutation rule-set
 // ETag, exactly as SDKs and the export contract expect.
-func (t *T) enqueueRuleAudit(tenantID uuid.UUID, subject, action string, ruleID uuid.UUID, oldRule, newRule *domain.Rule, next []domain.Rule) error {
+func (t *Server) enqueueRuleAudit(tenantID uuid.UUID, subject, action string, ruleID uuid.UUID, oldRule, newRule *domain.Rule, next []domain.Rule) error {
 	etag, err := domain.ETag(next)
 	if err != nil {
 		return fmt.Errorf("computing post-mutation etag: %w", err)

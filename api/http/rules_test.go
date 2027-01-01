@@ -27,7 +27,7 @@ import (
 // signature-verified JWTs (testConfig), and returns the rule store
 // directly so tests can assert on it without another round-trip through
 // the HTTP API.
-func newRuleServer(ctx context.Context, cfg apihttp.Config) (*apihttp.T, *memory.InMemory, *memory.Rules) {
+func newRuleServer(ctx context.Context, cfg apihttp.Config) (*apihttp.Server, *memory.InMemory, *memory.Rules) {
 	store := memory.New()
 	ruleStore := memory.NewRules()
 	logger, _ := zap.NewDevelopment()
@@ -35,7 +35,7 @@ func newRuleServer(ctx context.Context, cfg apihttp.Config) (*apihttp.T, *memory
 	return server, store, ruleStore
 }
 
-func doJSON(t *testing.T, server *apihttp.T, method, path string, tenantID uuid.UUID, body any) *httptest.ResponseRecorder {
+func doJSON(t *testing.T, server *apihttp.Server, method, path string, tenantID uuid.UUID, body any) *httptest.ResponseRecorder {
 	t.Helper()
 	var reader *bytes.Reader
 	if body != nil {
@@ -388,7 +388,7 @@ func testRulesChainedAuditEventOnCreate(t *testing.T) {
 
 // doRawJSON sends a raw (pre-marshaled) body so tests can exceed the
 // transport limit without json.Marshal getting in the way.
-func doRawJSON(t *testing.T, server *apihttp.T, method, path string, tenantID uuid.UUID, body []byte) *httptest.ResponseRecorder {
+func doRawJSON(t *testing.T, server *apihttp.Server, method, path string, tenantID uuid.UUID, body []byte) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(method, path, bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+createJWT(tenantID))

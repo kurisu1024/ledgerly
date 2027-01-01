@@ -43,7 +43,7 @@ type JWTClaims struct {
 }
 
 // authMiddleware extracts the tenant ID from the JWT token and adds it to the request context
-func (t *T) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
+func (t *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Extract Authorization header
 		authHeader := r.Header.Get("Authorization")
@@ -97,7 +97,7 @@ func (t *T) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 // tokens are accepted decode-only when AllowUnverifiedJWT was set (dev mode)
 // — note dev mode performs NO claim validation, including expiry; otherwise
 // every token is rejected.
-func (t *T) parseJWT(tokenString string) (*JWTClaims, error) {
+func (t *Server) parseJWT(tokenString string) (*JWTClaims, error) {
 	if t.jwtPublicKey != nil {
 		claims := &JWTClaims{}
 		_, err := jwt.ParseWithClaims(tokenString, claims,
