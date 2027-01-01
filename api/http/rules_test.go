@@ -288,9 +288,10 @@ func TestCreateRuleRejectedLeavesStoreSliceUnchanged(t *testing.T) {
 	backing[0] = domainrules.Rule{ID: uuid.New(), SchemaVersion: domainrules.SchemaVersion}
 	ruleStore := &sharedSliceRuleStore{rules: backing[:1]}
 
-	// With no buffer and no worker to receive, every audit enqueue finds a full queue.
+	// One slot and no worker to receive: once an event fills the slot, every
+	// audit enqueue finds a full queue.
 	cfg := testConfig()
-	cfg.QueueSize = 0
+	cfg.QueueSize = 1
 	server := apihttp.New(workerCtx, memory.New(), ruleStore, cfg, zap.NewNop())
 	defer closeServer(t, server)
 
@@ -304,6 +305,14 @@ func TestCreateRuleRejectedLeavesStoreSliceUnchanged(t *testing.T) {
 		}
 		require.NoError(t, err, "waiting for the worker to stop: %v", err)
 	}
+
+	fill := doJSON(t, server, http.MethodPost, "/v1/events", uuid.New(), map[string]any{
+		"action":   "noise",
+		"actor":    map[string]string{"id": "u", "type": "user"},
+		"resource": map[string]string{"type": "x", "id": "y"},
+	})
+	require.Equal(t, http.StatusAccepted, fill.Code,
+		"expected the filler event to take the queue's only slot (202), got %d: %s", fill.Code, fill.Body.String())
 
 	w := doJSON(t, server, http.MethodPost, "/v1/rules", uuid.New(), newTestRule("project.create"))
 	require.Equal(t, http.StatusServiceUnavailable, w.Code,
