@@ -1,13 +1,14 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	httpapi "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/db"
 	"github.com/kurisu1024/ledgerly/internal/storage"
@@ -16,59 +17,81 @@ import (
 	"go.uber.org/zap"
 )
 
-// EnvPostgresDSN selects the Postgres storage backend when set. The schema
-// (db/schema.sql) must already be applied. Unset, the service runs on the
-// in-memory backend.
+// EnvPostgresDSN names the environment variable that cmd/ledgerly reads into
+// Config.PostgresDSN. The schema (db/schema.sql) must already be applied.
 const EnvPostgresDSN = "LEDGERLY_POSTGRES_DSN"
 
-// Service TODO: define service data structure and interface.
-type Service interface {
-	Run(ctx context.Context) error
+// Config holds the settings of a Service.
+type Config struct {
+	Log                *zap.Logger // nil means zap's development logger
+	ListenAddr         string      // empty means ":8080"
+	PostgresDSN        string      // empty means the in-memory backend
+	AllowUnverifiedJWT bool        // for local development only
 }
 
-func New() Service {
-	return &T{}
+// Service is the ledgerly server with its storage backend.
+type Service struct {
+	conf      Config
+	pool      *pgxpool.Pool // nil with the in-memory backend
+	storage   storage.Storage
+	ruleStore storage.RuleStore
 }
 
-type T struct{}
-
-// Run starts the HTTP server and listens for requests until context is cancelled
-func (s *T) Run(ctx context.Context) error {
-	log, err := zap.NewDevelopment()
-	if err != nil {
-		return fmt.Errorf("during zap.NewDevelopment(): %w", err)
-	}
-
-	// Pick the storage backend: Postgres when EnvPostgresDSN is set,
-	// in-memory otherwise. A set-but-broken DSN is a hard startup error —
-	// an audit log must never silently fall back to volatile storage.
-	var stor storage.Storage
-	var ruleStore storage.RuleStore
-	if dsn := os.Getenv(EnvPostgresDSN); dsn != "" {
-		pool, err := db.NewPool(ctx, dsn)
+// New creates a service from conf and opens its storage backend. A caller
+// that does not call Run calls Close.
+func New(ctx context.Context, conf Config) (*Service, error) {
+	conf.ListenAddr = cmp.Or(conf.ListenAddr, ":8080")
+	if conf.Log == nil {
+		log, err := zap.NewDevelopment()
 		if err != nil {
-			return fmt.Errorf("connecting to postgres (%s): %w", EnvPostgresDSN, err)
+			return nil, fmt.Errorf("during zap.NewDevelopment(): %w", err)
 		}
-		// Registered before handler.Close below, so LIFO ordering closes
-		// the handler (final worker flush) first, then the pool.
-		defer pool.Close()
-		stor = postgres.New(pool)
-		ruleStore = postgres.NewRules(pool)
-		log.Info("using postgres storage backend", zap.String("env", EnvPostgresDSN))
-	} else {
-		stor = memory.New()
-		ruleStore = memory.NewRules()
-		log.Info("using in-memory storage backend", zap.String("env", EnvPostgresDSN+" not set"))
+		conf.Log = log
 	}
 
-	// Create HTTP API handler. This is the dev composition (hardcoded
-	// port), so it explicitly opts in to unverified JWTs to keep
-	// `make load-events` working without a signing key.
+	s := &Service{conf: conf}
+	// Pick the storage backend: Postgres when PostgresDSN is set, in-memory
+	// otherwise. A set-but-broken DSN is a hard startup error — an audit log
+	// must never silently fall back to volatile storage. Opening the pool is
+	// the last step that can fail, so no error path has a pool to close.
+	if conf.PostgresDSN != "" {
+		pool, err := db.NewPool(ctx, conf.PostgresDSN)
+		if err != nil {
+			return nil, fmt.Errorf("connecting to postgres (%s): %w", EnvPostgresDSN, err)
+		}
+		s.pool = pool
+		s.storage = postgres.New(pool)
+		s.ruleStore = postgres.NewRules(pool)
+		conf.Log.Info("using postgres storage backend", zap.String("env", EnvPostgresDSN))
+	} else {
+		s.storage = memory.New()
+		s.ruleStore = memory.NewRules()
+		conf.Log.Info("using in-memory storage backend", zap.String("env", EnvPostgresDSN+" not set"))
+	}
+	return s, nil
+}
+
+// Close releases the Postgres pool, if New opened one. Run calls it on return.
+func (s *Service) Close() {
+	if s.pool != nil {
+		s.pool.Close()
+	}
+}
+
+// Run starts the HTTP server and listens for requests until context is cancelled.
+// Call it once: it closes the storage backend when it returns.
+func (s *Service) Run(ctx context.Context) error {
+	log := s.conf.Log
+
+	// Registered before handler.Close below, so LIFO ordering closes the
+	// handler (final worker flush) first, then the pool.
+	defer s.Close()
+
 	handler, err := httpapi.New(ctx, httpapi.Config{
-		Storage:            stor,
-		RuleStore:          ruleStore,
+		Storage:            s.storage,
+		RuleStore:          s.ruleStore,
 		Log:                log,
-		AllowUnverifiedJWT: true,
+		AllowUnverifiedJWT: s.conf.AllowUnverifiedJWT,
 	})
 	if err != nil {
 		return err
@@ -81,7 +104,7 @@ func (s *T) Run(ctx context.Context) error {
 
 	// Create HTTP server
 	server := &http.Server{
-		Addr:    ":8080",
+		Addr:    s.conf.ListenAddr,
 		Handler: handler,
 	}
 

@@ -31,7 +31,18 @@ func runService() error {
 
 	// Start service in goroutine
 	go func() {
-		errChan <- service.New().Run(ctx)
+		// This program is the dev composition, so it explicitly opts in to
+		// unverified JWTs to keep `make load-events` working without a
+		// signing key.
+		svc, err := service.New(ctx, service.Config{
+			PostgresDSN:        os.Getenv(service.EnvPostgresDSN),
+			AllowUnverifiedJWT: true,
+		})
+		if err != nil {
+			errChan <- err
+			return
+		}
+		errChan <- svc.Run(ctx)
 	}()
 
 	// Wait for signal or error
