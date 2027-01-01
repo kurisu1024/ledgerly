@@ -17,3 +17,8 @@ func (t *Server) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 func GetSubject(ctx context.Context) (string, error) {
 	return getSubject(ctx)
 }
+
+// WithDefaults checks conf and fills its zero fields, as New does.
+func (conf Config) WithDefaults() (Config, error) {
+	return conf.withDefaults()
+}

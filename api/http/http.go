@@ -1,8 +1,11 @@
 package http
 
 import (
+	"cmp"
 	"context"
 	"crypto/rsa"
+	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -31,12 +34,22 @@ func (t *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // Config holds configuration for the HTTP server.
 type Config struct {
+	// Storage holds the event chains. Required.
+	Storage storage.Storage
+	// RuleStore holds the alert rules. Required.
+	RuleStore storage.RuleStore
+	// Log receives the server's log lines. Nil means no logging.
+	Log *zap.Logger
+	// QueueSize is how many accepted events can wait for the worker. Zero
+	// means 1000.
 	QueueSize int
+	// ChainSize is the number of events in a full chain. Zero means 100.
 	ChainSize int
-	// FlushInterval is how often the worker flushes partial chains to storage
+	// FlushInterval is how often the worker flushes partial chains to storage.
+	// Zero means 5 seconds.
 	FlushInterval time.Duration
 	// WriteTimeout bounds each storage write issued by the worker, including
-	// the final drain-and-flush on shutdown. Zero means
+	// the final drain-and-flush on shutdown. Zero or less means
 	// storage.DefaultWriteTimeout. Without a bound, a hung backend at
 	// shutdown would block the flush forever and the process never exits.
 	WriteTimeout time.Duration
@@ -49,20 +62,46 @@ type Config struct {
 	AllowUnverifiedJWT bool
 }
 
-// DefaultConfig returns sensible default configuration.
-func DefaultConfig() Config {
-	return Config{
-		QueueSize:     1000,
-		ChainSize:     100,
-		FlushInterval: 5 * time.Second,
-		WriteTimeout:  storage.DefaultWriteTimeout,
+// withDefaults checks conf and fills its zero fields.
+func (conf Config) withDefaults() (Config, error) {
+	if conf.Storage == nil {
+		return Config{}, errors.New("api/http: Config.Storage is required")
 	}
+	if conf.RuleStore == nil {
+		return Config{}, errors.New("api/http: Config.RuleStore is required")
+	}
+	if conf.QueueSize < 0 {
+		return Config{}, fmt.Errorf("api/http: Config.QueueSize is negative: %d", conf.QueueSize)
+	}
+	if conf.ChainSize < 0 {
+		return Config{}, fmt.Errorf("api/http: Config.ChainSize is negative: %d", conf.ChainSize)
+	}
+	if conf.FlushInterval < 0 {
+		return Config{}, fmt.Errorf("api/http: Config.FlushInterval is negative: %s", conf.FlushInterval)
+	}
+
+	conf.QueueSize = cmp.Or(conf.QueueSize, 1000)
+	conf.ChainSize = cmp.Or(conf.ChainSize, 100)
+	conf.FlushInterval = cmp.Or(conf.FlushInterval, 5*time.Second)
+	if conf.WriteTimeout <= 0 {
+		conf.WriteTimeout = storage.DefaultWriteTimeout
+	}
+	if conf.Log == nil {
+		conf.Log = zap.NewNop()
+	}
+	return conf, nil
 }
 
-// New creates a new HTTP server with the provided storage backend and configuration.
-// It starts a worker to process events asynchronously.
-func New(ctx context.Context, stor storage.Storage, ruleStore storage.RuleStore, cfg Config, logger *zap.Logger) *Server {
-	queue := make(chan audit.Event, cfg.QueueSize)
+// New creates an HTTP server from conf and starts a worker that processes
+// events asynchronously. Cancelling ctx makes the worker drain the queue,
+// flush and stop. Every error is returned before the worker starts.
+func New(ctx context.Context, conf Config) (*Server, error) {
+	conf, err := conf.withDefaults()
+	if err != nil {
+		return nil, err
+	}
+
+	queue := make(chan audit.Event, conf.QueueSize)
 
 	// Create chain writer that writes to storage. The writer's ctx must
 	// survive cancellation of the run ctx: service.Run cancels ctx to begin
@@ -71,35 +110,35 @@ func New(ctx context.Context, stor storage.Storage, ruleStore storage.RuleStore,
 	// the flush and silently drop 202-acknowledged events. WriteTimeout
 	// bounds each individual write instead, so a hung backend cannot block
 	// shutdown forever.
-	chainWriter := storage.NewChainWriter(context.WithoutCancel(ctx), stor, cfg.WriteTimeout)
+	chainWriter := storage.NewChainWriter(context.WithoutCancel(ctx), conf.Storage, conf.WriteTimeout)
 
 	// Create and start worker
 	worker := audit.NewBatchInsertWorker(
-		cfg.ChainSize,
-		cfg.FlushInterval,
+		conf.ChainSize,
+		conf.FlushInterval,
 		chainWriter,
 		queue,
-		logger,
+		conf.Log,
 	).Start(ctx)
 
 	mux := http.NewServeMux()
 
 	t := &Server{
 		mux:                mux,
-		storage:            stor,
-		ruleStore:          ruleStore,
+		storage:            conf.Storage,
+		ruleStore:          conf.RuleStore,
 		queue:              queue,
 		worker:             worker,
-		logger:             logger,
-		jwtPublicKey:       cfg.JWTPublicKey,
-		allowUnverifiedJWT: cfg.AllowUnverifiedJWT,
+		logger:             conf.Log,
+		jwtPublicKey:       conf.JWTPublicKey,
+		allowUnverifiedJWT: conf.AllowUnverifiedJWT,
 	}
 
-	if cfg.JWTPublicKey == nil {
-		if cfg.AllowUnverifiedJWT {
-			logger.Warn("JWT signature verification DISABLED (AllowUnverifiedJWT) — dev mode only, never run this in production")
+	if conf.JWTPublicKey == nil {
+		if conf.AllowUnverifiedJWT {
+			conf.Log.Warn("JWT signature verification DISABLED (AllowUnverifiedJWT) — dev mode only, never run this in production")
 		} else {
-			logger.Error("no JWT public key configured and AllowUnverifiedJWT is false — every request will be rejected with 401")
+			conf.Log.Error("no JWT public key configured and AllowUnverifiedJWT is false — every request will be rejected with 401")
 		}
 	}
 
@@ -114,9 +153,9 @@ func New(ctx context.Context, stor storage.Storage, ruleStore storage.RuleStore,
 	mux.HandleFunc("DELETE /v1/rules/{id}", t.authMiddleware(t.DeleteRule))
 
 	// Wrap mux with logging middleware
-	t.handler = loggingMiddleware(logger)(mux)
+	t.handler = loggingMiddleware(conf.Log)(mux)
 
-	return t
+	return t, nil
 }
 
 // Flush persists every event accepted before the call. It blocks until the

@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	apihttp "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -38,7 +37,9 @@ func TestResponseWriteFailureIsLogged(t *testing.T) {
 	defer cancel()
 
 	core, logs := observer.New(zap.WarnLevel)
-	server := apihttp.New(ctx, memory.New(), memory.NewRules(), testConfig(), zap.New(core))
+	cfg := testConfig()
+	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.New(core)
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	req := httptest.NewRequest(http.MethodGet, "/v1/export?as-of=2026-01-01T00:00:00Z", nil)

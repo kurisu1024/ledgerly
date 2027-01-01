@@ -64,9 +64,15 @@ func (s *T) Run(ctx context.Context) error {
 	// Create HTTP API handler. This is the dev composition (hardcoded
 	// port), so it explicitly opts in to unverified JWTs to keep
 	// `make load-events` working without a signing key.
-	cfg := httpapi.DefaultConfig()
-	cfg.AllowUnverifiedJWT = true
-	handler := httpapi.New(ctx, stor, ruleStore, cfg, log)
+	handler, err := httpapi.New(ctx, httpapi.Config{
+		Storage:            stor,
+		RuleStore:          ruleStore,
+		Log:                log,
+		AllowUnverifiedJWT: true,
+	})
+	if err != nil {
+		return err
+	}
 	defer func() {
 		if err := handler.Close(); err != nil {
 			log.Error("failed to close the HTTP handler", zap.Error(err))

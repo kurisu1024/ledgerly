@@ -27,11 +27,12 @@ import (
 // signature-verified JWTs (testConfig), and returns the rule store
 // directly so tests can assert on it without another round-trip through
 // the HTTP API.
-func newRuleServer(ctx context.Context, cfg apihttp.Config) (*apihttp.Server, *memory.InMemory, *memory.Rules) {
+func newRuleServer(t *testing.T, ctx context.Context, cfg apihttp.Config) (*apihttp.Server, *memory.InMemory, *memory.Rules) {
 	store := memory.New()
 	ruleStore := memory.NewRules()
 	logger, _ := zap.NewDevelopment()
-	server := apihttp.New(ctx, store, ruleStore, cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, ruleStore, logger
+	server := newServer(t, ctx, cfg)
 	return server, store, ruleStore
 }
 
@@ -72,7 +73,7 @@ func testRulesCRUDRoundTrip(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	server, _, _ := newRuleServer(ctx, testConfig())
+	server, _, _ := newRuleServer(t, ctx, testConfig())
 	defer closeServer(t, server)
 	tenantID := uuid.New()
 
@@ -124,7 +125,7 @@ func testRulesCrossTenant404(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	server, _, _ := newRuleServer(ctx, testConfig())
+	server, _, _ := newRuleServer(t, ctx, testConfig())
 	defer closeServer(t, server)
 
 	owner := uuid.New()
@@ -158,7 +159,7 @@ func testRulesETagIfNoneMatch(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	server, _, _ := newRuleServer(ctx, testConfig())
+	server, _, _ := newRuleServer(t, ctx, testConfig())
 	defer closeServer(t, server)
 	tenantID := uuid.New()
 
@@ -209,7 +210,7 @@ func testRuleMutationQueueFull503StoreUnchanged(t *testing.T) {
 
 	cfg := testConfig()
 	cfg.QueueSize = 1
-	server, _, ruleStore := newRuleServer(workerCtx, cfg)
+	server, _, ruleStore := newRuleServer(t, workerCtx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -292,7 +293,8 @@ func TestCreateRuleRejectedLeavesStoreSliceUnchanged(t *testing.T) {
 	// audit enqueue finds a full queue.
 	cfg := testConfig()
 	cfg.QueueSize = 1
-	server := apihttp.New(workerCtx, memory.New(), ruleStore, cfg, zap.NewNop())
+	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), ruleStore, zap.NewNop()
+	server := newServer(t, workerCtx, cfg)
 	defer closeServer(t, server)
 
 	cancelWorker()
@@ -335,7 +337,7 @@ func testRulesChainedAuditEventOnCreate(t *testing.T) {
 	cfg := testConfig()
 	cfg.ChainSize = 100
 	cfg.FlushInterval = time.Hour
-	server, store, _ := newRuleServer(ctx, cfg)
+	server, store, _ := newRuleServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -407,7 +409,7 @@ func testRuleMutationOversizedBody413(t *testing.T) {
 	cfg := testConfig()
 	cfg.ChainSize = 1000
 	cfg.FlushInterval = time.Hour
-	server, store, ruleStore := newRuleServer(ctx, cfg)
+	server, store, ruleStore := newRuleServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -470,7 +472,7 @@ func testRulesPerTenantCap(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	server, _, ruleStore := newRuleServer(ctx, testConfig())
+	server, _, ruleStore := newRuleServer(t, ctx, testConfig())
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()

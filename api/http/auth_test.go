@@ -73,7 +73,9 @@ func testJWTSignatureVerification(t *testing.T) {
 	t.Log("\tGiven an HTTP server configured with an RSA public key")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	server := apihttp.New(ctx, memory.New(), memory.NewRules(), testConfig(), zap.NewNop())
+	cfg := testConfig()
+	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -174,8 +176,9 @@ func testJWTNoKeyConfigured(t *testing.T) {
 
 	{
 		t.Log("\tWhen AllowUnverifiedJWT is false (production default)")
-		cfg := apihttp.DefaultConfig()
-		server := apihttp.New(ctx, memory.New(), memory.NewRules(), cfg, zap.NewNop())
+		cfg := apihttp.Config{}
+		cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+		server := newServer(t, ctx, cfg)
 		defer closeServer(t, server)
 
 		got := postEvent(t, server, unsigned)
@@ -185,9 +188,10 @@ func testJWTNoKeyConfigured(t *testing.T) {
 
 	{
 		t.Log("\tWhen AllowUnverifiedJWT is true (dev mode)")
-		cfg := apihttp.DefaultConfig()
+		cfg := apihttp.Config{}
 		cfg.AllowUnverifiedJWT = true
-		server := apihttp.New(ctx, memory.New(), memory.NewRules(), cfg, zap.NewNop())
+		cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+		server := newServer(t, ctx, cfg)
 		defer closeServer(t, server)
 
 		got := postEvent(t, server, unsigned)
@@ -199,7 +203,8 @@ func testJWTNoKeyConfigured(t *testing.T) {
 		t.Log("\tWhen a key is set, the dev flag must not bypass verification")
 		cfg := testConfig()
 		cfg.AllowUnverifiedJWT = true
-		server := apihttp.New(ctx, memory.New(), memory.NewRules(), cfg, zap.NewNop())
+		cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+		server := newServer(t, ctx, cfg)
 		defer closeServer(t, server)
 
 		got := postEvent(t, server, unsigned)
@@ -214,7 +219,9 @@ func testJWTOnlyRS256Accepted(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	server := apihttp.New(ctx, memory.New(), memory.NewRules(), testConfig(), zap.NewNop())
+	cfg := testConfig()
+	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	sign := func(t *testing.T, method jwt.SigningMethod) string {

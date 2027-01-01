@@ -121,7 +121,9 @@ func testExportEventsAsOfNoParamByteIdentical(t *testing.T) {
 
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
-	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), logger)
+	cfg := testConfig()
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -153,7 +155,9 @@ func testExportEventsAsOfMalformedReturns400(t *testing.T) {
 
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
-	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), logger)
+	cfg := testConfig()
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -181,7 +185,9 @@ func testExportEventsAsOfMultiBlockCut(t *testing.T) {
 
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
-	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), logger)
+	cfg := testConfig()
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -232,7 +238,9 @@ func testExportEventsAsOfBlockIDComposition(t *testing.T) {
 
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
-	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), logger)
+	cfg := testConfig()
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -277,7 +285,9 @@ func testExportEventsAsOfUnauthorized(t *testing.T) {
 
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
-	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), logger)
+	cfg := testConfig()
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	t.Log("\tWhen exporting with as-of but no Authorization header")
@@ -299,7 +309,9 @@ func testExportEventsAsOfTenantIsolation(t *testing.T) {
 
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
-	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), logger)
+	cfg := testConfig()
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenant1 := uuid.New()
@@ -346,7 +358,8 @@ func testExportEventsAsOfFlushContract(t *testing.T) {
 	logger, _ := zap.NewDevelopment()
 	cfg := testConfig()
 	cfg.FlushInterval = time.Hour
-	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
