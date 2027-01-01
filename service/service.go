@@ -56,11 +56,11 @@ func New(ctx context.Context, conf Config) (*Service, error) {
 		s.pool = pool
 		s.storage = postgres.New(pool)
 		s.ruleStore = postgres.NewRules(pool)
-		conf.Log.Info("using postgres storage backend", slog.String("env", EnvPostgresDSN))
+		conf.Log.Info("using postgres storage backend", slog.String("config", "PostgresDSN is set"))
 	} else {
 		s.storage = memory.New()
 		s.ruleStore = memory.NewRules()
-		conf.Log.Info("using in-memory storage backend", slog.String("env", EnvPostgresDSN+" not set"))
+		conf.Log.Info("using in-memory storage backend", slog.String("config", "PostgresDSN is empty"))
 	}
 	return s, nil
 }

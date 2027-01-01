@@ -62,7 +62,7 @@ func testNewMemoryBackendLogged(t *testing.T) {
 	require.NoError(t, err)
 	defer svc.Close()
 	assert.Equal(t, []map[string]any{{
-		"level": "INFO", "msg": "using in-memory storage backend", "env": "LEDGERLY_POSTGRES_DSN not set",
+		"level": "INFO", "msg": "using in-memory storage backend", "config": "PostgresDSN is empty",
 	}}, logLines(t, &out))
 }
 
