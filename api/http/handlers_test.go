@@ -11,7 +11,6 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
-	apihttp "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -31,7 +30,8 @@ func testCreateEventAccepted(t *testing.T) {
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
 	cfg := testConfig()
-	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -98,7 +98,8 @@ func testExportEventsReturnsCreatedEvent(t *testing.T) {
 	logger, _ := zap.NewDevelopment()
 	cfg := testConfig()
 	cfg.FlushInterval = 100 * time.Millisecond
-	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -164,7 +165,8 @@ func TestMissingAuthHeader(t *testing.T) {
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
 	cfg := testConfig()
-	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	{
@@ -190,7 +192,8 @@ func TestInvalidTenantID(t *testing.T) {
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
 	cfg := testConfig()
-	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	{
@@ -223,7 +226,9 @@ func testCreateEventIgnoresBodyTenantID(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	server := apihttp.New(ctx, memory.New(), memory.NewRules(), testConfig(), zap.NewNop())
+	cfg := testConfig()
+	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tokenTenant := uuid.New()
@@ -262,7 +267,9 @@ func testExportEventsBlockIDOtherTenantEmpty(t *testing.T) {
 	defer cancel()
 
 	store := memory.New()
-	server := apihttp.New(ctx, store, memory.NewRules(), testConfig(), zap.NewNop())
+	cfg := testConfig()
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), zap.NewNop()
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)

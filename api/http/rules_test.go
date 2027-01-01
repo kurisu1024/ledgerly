@@ -27,15 +27,16 @@ import (
 // signature-verified JWTs (testConfig), and returns the rule store
 // directly so tests can assert on it without another round-trip through
 // the HTTP API.
-func newRuleServer(ctx context.Context, cfg apihttp.Config) (*apihttp.T, *memory.InMemory, *memory.Rules) {
+func newRuleServer(t *testing.T, ctx context.Context, cfg apihttp.Config) (*apihttp.Server, *memory.InMemory, *memory.Rules) {
 	store := memory.New()
 	ruleStore := memory.NewRules()
 	logger, _ := zap.NewDevelopment()
-	server := apihttp.New(ctx, store, ruleStore, cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, ruleStore, logger
+	server := newServer(t, ctx, cfg)
 	return server, store, ruleStore
 }
 
-func doJSON(t *testing.T, server *apihttp.T, method, path string, tenantID uuid.UUID, body any) *httptest.ResponseRecorder {
+func doJSON(t *testing.T, server *apihttp.Server, method, path string, tenantID uuid.UUID, body any) *httptest.ResponseRecorder {
 	t.Helper()
 	var reader *bytes.Reader
 	if body != nil {
@@ -72,7 +73,7 @@ func testRulesCRUDRoundTrip(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	server, _, _ := newRuleServer(ctx, testConfig())
+	server, _, _ := newRuleServer(t, ctx, testConfig())
 	defer closeServer(t, server)
 	tenantID := uuid.New()
 
@@ -124,7 +125,7 @@ func testRulesCrossTenant404(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	server, _, _ := newRuleServer(ctx, testConfig())
+	server, _, _ := newRuleServer(t, ctx, testConfig())
 	defer closeServer(t, server)
 
 	owner := uuid.New()
@@ -158,7 +159,7 @@ func testRulesETagIfNoneMatch(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	server, _, _ := newRuleServer(ctx, testConfig())
+	server, _, _ := newRuleServer(t, ctx, testConfig())
 	defer closeServer(t, server)
 	tenantID := uuid.New()
 
@@ -209,7 +210,7 @@ func testRuleMutationQueueFull503StoreUnchanged(t *testing.T) {
 
 	cfg := testConfig()
 	cfg.QueueSize = 1
-	server, _, ruleStore := newRuleServer(workerCtx, cfg)
+	server, _, ruleStore := newRuleServer(t, workerCtx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -288,10 +289,12 @@ func TestCreateRuleRejectedLeavesStoreSliceUnchanged(t *testing.T) {
 	backing[0] = domainrules.Rule{ID: uuid.New(), SchemaVersion: domainrules.SchemaVersion}
 	ruleStore := &sharedSliceRuleStore{rules: backing[:1]}
 
-	// With no buffer and no worker to receive, every audit enqueue finds a full queue.
+	// One slot and no worker to receive: once an event fills the slot, every
+	// audit enqueue finds a full queue.
 	cfg := testConfig()
-	cfg.QueueSize = 0
-	server := apihttp.New(workerCtx, memory.New(), ruleStore, cfg, zap.NewNop())
+	cfg.QueueSize = 1
+	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), ruleStore, zap.NewNop()
+	server := newServer(t, workerCtx, cfg)
 	defer closeServer(t, server)
 
 	cancelWorker()
@@ -304,6 +307,14 @@ func TestCreateRuleRejectedLeavesStoreSliceUnchanged(t *testing.T) {
 		}
 		require.NoError(t, err, "waiting for the worker to stop: %v", err)
 	}
+
+	fill := doJSON(t, server, http.MethodPost, "/v1/events", uuid.New(), map[string]any{
+		"action":   "noise",
+		"actor":    map[string]string{"id": "u", "type": "user"},
+		"resource": map[string]string{"type": "x", "id": "y"},
+	})
+	require.Equal(t, http.StatusAccepted, fill.Code,
+		"expected the filler event to take the queue's only slot (202), got %d: %s", fill.Code, fill.Body.String())
 
 	w := doJSON(t, server, http.MethodPost, "/v1/rules", uuid.New(), newTestRule("project.create"))
 	require.Equal(t, http.StatusServiceUnavailable, w.Code,
@@ -326,7 +337,7 @@ func testRulesChainedAuditEventOnCreate(t *testing.T) {
 	cfg := testConfig()
 	cfg.ChainSize = 100
 	cfg.FlushInterval = time.Hour
-	server, store, _ := newRuleServer(ctx, cfg)
+	server, store, _ := newRuleServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -379,7 +390,7 @@ func testRulesChainedAuditEventOnCreate(t *testing.T) {
 
 // doRawJSON sends a raw (pre-marshaled) body so tests can exceed the
 // transport limit without json.Marshal getting in the way.
-func doRawJSON(t *testing.T, server *apihttp.T, method, path string, tenantID uuid.UUID, body []byte) *httptest.ResponseRecorder {
+func doRawJSON(t *testing.T, server *apihttp.Server, method, path string, tenantID uuid.UUID, body []byte) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(method, path, bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+createJWT(tenantID))
@@ -398,7 +409,7 @@ func testRuleMutationOversizedBody413(t *testing.T) {
 	cfg := testConfig()
 	cfg.ChainSize = 1000
 	cfg.FlushInterval = time.Hour
-	server, store, ruleStore := newRuleServer(ctx, cfg)
+	server, store, ruleStore := newRuleServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -461,7 +472,7 @@ func testRulesPerTenantCap(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	server, _, ruleStore := newRuleServer(ctx, testConfig())
+	server, _, ruleStore := newRuleServer(t, ctx, testConfig())
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()

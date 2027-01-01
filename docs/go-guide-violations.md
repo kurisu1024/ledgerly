@@ -2,7 +2,7 @@
 
 This file lists where ledgerly's Go code departs from [go-guide.md](go-guide.md). It is the work list for bringing the old code in line. Each group is sized to become one issue and one pull request.
 
-Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and the Tiger table and totals were measured again on 2026-12-29, after the tests moved to external packages. All Tiger numbers were measured again on 2026-12-30, after group 5 was removed. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
+Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and the Tiger table and totals were measured again on 2026-12-29, after the tests moved to external packages. All Tiger numbers and the `fmt.Errorf` count were measured again on 2026-12-31, after group 6 was removed. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
 
 **Limits for every conversion:** no hashed field, hash order or tenant check changes. Behaviour stays the same, and the tests that pass before the change pass after it.
 
@@ -10,24 +10,15 @@ Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and th
 
 A later group is easier when an earlier one is done.
 
-1. Construction and dependencies: groups 6 to 9.
+1. Construction and dependencies: groups 7 to 9.
 2. Errors: groups 10 and 11.
 3. Documentation: group 13.
 
 ## Construction and dependencies
 
-### 6. Constructors and type names (guide 2.1, 3.1, 3.2)
-
-| Where | What |
-|---|---|
-| `api/http/http.go:14` | The server type is named `T` |
-| `service/service.go:33` | The service type is named `T` |
-| `api/http/http.go` | `New(ctx, stor, ruleStore, cfg, log)` takes five arguments, returns no error, and needs `DefaultConfig()` for its defaults |
-| `service/service.go:29` | `New()` takes no config. The port `:8080` and the dev-mode token setting are fixed in `Run` |
-
 ### 7. The logger (guide 4.1)
 
-The server uses zap in six files: `service/service.go`, `api/http/http.go`, `api/http/auth.go`, `api/http/handlers.go`, `api/http/logger.go` and `internal/audit/worker.go`. `service.Run` builds its own logger and takes none from a `Config`. The SDK already uses slog.
+The server uses zap in six files: `service/service.go`, `api/http/http.go`, `api/http/auth.go`, `api/http/handlers.go`, `api/http/logger.go` and `internal/audit/worker.go`. `service.New` and `httpapi.New` take a `*zap.Logger` in `Config.Log`, and `service.New` builds a zap logger when it is empty. The SDK already uses slog.
 
 ### 8. The clock (guide 4.2, 8.7)
 
@@ -48,8 +39,8 @@ Six bare `go` statements outside tests, and no package has a leak check.
 
 | Where | Owner today |
 |---|---|
-| `cmd/ledgerly/main.go:33` | None |
-| `service/service.go:86` | None |
+| `cmd/ledgerly/main.go:35` | None |
+| `service/service.go:115` | None |
 | `internal/audit/worker.go:64` | A `WaitGroup`, with `Add(1)` by hand |
 | `sdk/go/handler.go:268` | Not checked |
 | `sdk/go/poller.go:94` | Not checked |
@@ -59,7 +50,7 @@ Six bare `go` statements outside tests, and no package has a leak check.
 
 ### 10. Error wraps (guide 5.1, 5.2)
 
-155 calls to `fmt.Errorf` outside tests. Five use the `during X(): %w` form. Tiger reports 26 places that add text to an error from ledgerly's own module (TS-E09), for example `api/http/rules.go:271`. It also reports 75 places that drop an error with `_` (TS-E02), most of them in tests.
+158 calls to `fmt.Errorf` outside tests. Five use the `during X(): %w` form. Tiger reports 26 places that add text to an error from ledgerly's own module (TS-E09), for example `api/http/rules.go:271`. It also reports 75 places that drop an error with `_` (TS-E02), most of them in tests.
 
 ### 11. Client errors (guide 5.3)
 
@@ -69,7 +60,7 @@ Six bare `go` statements outside tests, and no package has a leak check.
 
 ### 13. No `doc.go`, and comments that repeat the code (guide 7.1, 7.2, 7.3)
 
-Only `internal/storage/storagetest` has a `doc.go`. Before the storage suite was added, the 42 production files held 968 comment lines. Tiger's comment rule (TS-L14) reports 396 findings with the suite included. The guide does not adopt that rule, so this number is a guide to where to look and not a target.
+Only `internal/storage/storagetest` has a `doc.go`. Before the storage suite was added, the 42 production files held 968 comment lines. Tiger's comment rule (TS-L14) reports 410 findings with the suite included. The guide does not adopt that rule, so this number is a guide to where to look and not a target.
 
 The warning about hash order has no test that fails when the order changes. Section 7.3 of the guide asks for that test before any comment about it is moved.
 
@@ -80,13 +71,13 @@ Tiger is advice. No group in this list covers these findings, unless a row says 
 | Rule | Root | SDK | What it reports |
 |---|---|---|---|
 | TS-N07 | 28 | 9 | Two adjacent parameters share a type, so a caller can swap them |
-| TS-S02, TS-V01 | 10 | 7 | A loop with no bound that Tiger can prove |
+| TS-S02, TS-V01 | 13 | 7 | A loop with no bound that Tiger can prove |
 | TS-E06 | 6 | 4 | A function with three or more results, or with a second result that is not an error or a bool |
-| TS-C05 | 5 | 2 | A channel operation outside a `select`, which shutdown cannot interrupt |
+| TS-C05 | 8 | 2 | A channel operation outside a `select`, which shutdown cannot interrupt |
 | TS-S18 | 2 | 0 | A direct `panic`. Both are in test helpers |
-| TS-D06, TS-D07 | 5 | 1 | A skipped test, or a kind of finding with no row in `tiger.budget.yaml` |
+| TS-D06, TS-D07 | 6 | 1 | A skipped test, or a kind of finding with no row in `tiger.budget.yaml` |
 | TS-L05 | 2 | 0 | A constructor declared before its type |
-| TS-T12 | 4 | 1 | A test file in the package it tests. All five are the `export_test.go` files, which guide 8.3 asks for |
-| Others | 2 | 9 | TS-L15 and TS-L16 in the root module. TS-T10, TS-N08, TS-S23, TS-S06, TS-S01, TS-C12 in the SDK, one to three each |
+| TS-T12 | 5 | 1 | A test file in the package it tests. All six are the `export_test.go` files, which guide 8.3 asks for |
+| Others | 4 | 9 | TS-L15, TS-L16 and TS-L10 in the root module. TS-T10, TS-N08, TS-S23, TS-S06, TS-S01, TS-C12 in the SDK, one to three each |
 
-Totals from `tiger check ./...`: 393 in the root module and 218 in `sdk/go`.
+Totals from `tiger check ./...`: 417 in the root module and 218 in `sdk/go`.

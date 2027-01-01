@@ -50,15 +50,21 @@ var testKey = func() *rsa.PrivateKey {
 	return k
 }()
 
-// testConfig is DefaultConfig with signature verification enabled.
+// testConfig verifies token signatures and leaves every other field to New.
 func testConfig() apihttp.Config {
-	cfg := apihttp.DefaultConfig()
-	cfg.JWTPublicKey = &testKey.PublicKey
-	return cfg
+	return apihttp.Config{JWTPublicKey: &testKey.PublicKey}
+}
+
+// newServer creates a server and fails the test if New reports an error.
+func newServer(t *testing.T, ctx context.Context, cfg apihttp.Config) *apihttp.Server {
+	t.Helper()
+	server, err := apihttp.New(ctx, cfg)
+	require.NoError(t, err)
+	return server
 }
 
 // closeServer closes the server and fails the test if Close reports an error.
-func closeServer(t *testing.T, server *apihttp.T) {
+func closeServer(t *testing.T, server *apihttp.Server) {
 	t.Helper()
 	err := server.Close()
 	assert.NoError(t, err, "server.Close(): %v", err)
@@ -106,7 +112,8 @@ func testEndToEndCreateAndExportEvents(t *testing.T) {
 		JWTPublicKey:  &testKey.PublicKey,
 	}
 
-	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -194,7 +201,8 @@ func testEndToEndMultipleTenants(t *testing.T) {
 		JWTPublicKey:  &testKey.PublicKey,
 	}
 
-	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenant1 := uuid.New()
@@ -273,7 +281,8 @@ func testEndToEndGracefulShutdown(t *testing.T) {
 		JWTPublicKey:  &testKey.PublicKey,
 	}
 
-	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 
 	tenantID := uuid.New()
 
@@ -307,7 +316,8 @@ func testEndToEndGracefulShutdown(t *testing.T) {
 		w := httptest.NewRecorder()
 
 		// Create new server just to use the export handler
-		server2 := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
+		cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+		server2 := newServer(t, ctx, cfg)
 		defer closeServer(t, server2)
 		server2.ServeHTTP(w, req)
 
@@ -333,7 +343,7 @@ func testEndToEndRuleLifecycleChained(t *testing.T) {
 	cfg.ChainSize = 100
 	cfg.FlushInterval = time.Hour
 
-	server, store, _ := newRuleServer(ctx, cfg)
+	server, store, _ := newRuleServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()

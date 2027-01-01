@@ -80,7 +80,8 @@ func testChainWriterSurvivesParentContextCancellation(t *testing.T) {
 		JWTPublicKey:  &testKey.PublicKey,
 	}
 
-	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 
 	tenantID := uuid.New()
 	event := Event{
@@ -145,7 +146,8 @@ func testChainWriterShutdownFlushIsBounded(t *testing.T) {
 		JWTPublicKey:  &testKey.PublicKey,
 	}
 
-	server := apihttp.New(ctx, &hangingStorage{}, memory.NewRules(), cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = &hangingStorage{}, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 
 	tenantID := uuid.New()
 	event := Event{

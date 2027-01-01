@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	apihttp "github.com/kurisu1024/ledgerly/api/http"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -70,7 +69,8 @@ func testCreateEventBodyLimitOversizedBody413(t *testing.T) {
 	logger, _ := zap.NewDevelopment()
 	cfg := testConfig()
 	cfg.FlushInterval = 50 * time.Millisecond
-	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
@@ -128,7 +128,8 @@ func testCreateEventBodyLimitNormalBody202(t *testing.T) {
 	store := memory.New()
 	logger, _ := zap.NewDevelopment()
 	cfg := testConfig()
-	server := apihttp.New(ctx, store, memory.NewRules(), cfg, logger)
+	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()

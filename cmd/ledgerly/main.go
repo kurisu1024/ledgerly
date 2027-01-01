@@ -11,13 +11,15 @@ import (
 )
 
 func main() {
-	if err := runService(); err != nil {
+	if err := runService(""); err != nil {
 		fmt.Fprintf(os.Stderr, "service failed to start: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func runService() error {
+// runService runs the service until a signal arrives or the service fails. An
+// empty listenAddr means the service's default address.
+func runService(listenAddr string) error {
 	// Create context that can be cancelled
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -31,7 +33,19 @@ func runService() error {
 
 	// Start service in goroutine
 	go func() {
-		errChan <- service.New().Run(ctx)
+		// This program is the dev composition, so it explicitly opts in to
+		// unverified JWTs to keep `make load-events` working without a
+		// signing key.
+		svc, err := service.New(ctx, service.Config{
+			ListenAddr:         listenAddr,
+			PostgresDSN:        os.Getenv(service.EnvPostgresDSN),
+			AllowUnverifiedJWT: true,
+		})
+		if err != nil {
+			errChan <- err
+			return
+		}
+		errChan <- svc.Run(ctx)
 	}()
 
 	// Wait for signal or error

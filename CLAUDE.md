@@ -46,10 +46,10 @@ Consequence: `POST /v1/events` returns **202 Accepted before anything is persist
 ### Layers
 
 - `api/events/` — wire-format DTOs (string IDs) and conversion to/from the domain type. API JSON keys are **kebab-case** (`tenant-id`, `occurred-at`).
-- `api/http/` — server wiring (`http.go`), handlers, JWT auth middleware, request logging middleware. Handlers live on `*T`; routes are registered in `New()`.
+- `api/http/` — server wiring (`http.go`), handlers, JWT auth middleware, request logging middleware. Handlers live on `*Server`; routes are registered in `New()`.
 - `internal/audit/` — the domain: `Event`, `EventChain`, SHA-256 hash chaining (`events.go`), and the batching worker (`worker.go`). Hashing is deterministic: map fields are written sorted-by-key; chains start from a fixed genesis hash. **Changing any hashed field or the hash order breaks verification of existing chains.**
 - `internal/storage/` — `Storage` interface (WriteBlock/FetchBlock/FetchBlocks over `Block`s, always tenant-scoped) plus two backends: `memory/` (dev default) and `postgres/` (pgx, `db/schema.sql`). Postgres stores each event as authoritative JSONB keyed by (tenant_id, chain_id, position) — a typed TIMESTAMPTZ column would truncate the nanosecond `OccurredAt` and break `VerifyChain` after a restart. `MutateRules` serializes per tenant via `pg_advisory_xact_lock`. Its integration tests skip unless `LEDGERLY_TEST_DSN` is set.
-- `service/` — composes storage + HTTP handler + graceful shutdown; picks the backend from `LEDGERLY_POSTGRES_DSN` (set → Postgres, fail-fast on a bad DSN; unset → memory). `cmd/ledgerly/` is signal handling only.
+- `service/` — composes storage + HTTP handler + graceful shutdown; `service.New(ctx, Config)` picks the backend from `Config.PostgresDSN` (set → Postgres, fail-fast on a bad DSN; empty → memory). `cmd/ledgerly/` handles signals, reads `LEDGERLY_POSTGRES_DSN` into that field, and turns on unsigned dev tokens (`AllowUnverifiedJWT`).
 - `internal/cli/` + `cmd/ledgerly-cli/` — the `ledgerly-cli` client (cobra): `token`, `events post`, `export`, `verify`. Command logic lives in `internal/cli` with injectable `Deps{HTTPClient, Now}`; `cmd/ledgerly-cli/main.go` only wires real deps and exits via `cli.Run`. Build with `make build-cli`.
 - `sdk/go/` — the Go SDK (issue #26), a **separate Go module** (`github.com/kurisu1024/ledgerly/sdk/go`, zero dependency on the server module) joined to the repo via `go.work`; tested by `make test-sdk` / `cd sdk/go && go test -race ./...`. See `sdk/go/README.md`.
 
@@ -60,7 +60,7 @@ Tenant ID comes exclusively from the JWT claim, never from the request body (han
 ## Current known gaps (intentional, don't "fix" silently)
 
 - JWT **signature verification is a TODO** — `parseJWT` only decodes the payload. The RSA public key is plumbed through `Config.JWTPublicKey` for when it lands.
-- `config/config.go` is a stub not read by the service — backend selection happens directly from the `LEDGERLY_POSTGRES_DSN` env var in `service/service.go`.
+- `config/config.go` is a stub not read by the service — the one server setting read from the environment is `LEDGERLY_POSTGRES_DSN`, in `cmd/ledgerly/main.go`.
 - Chain verification is **prefix-complete only**: truncating events from the tail of a chain leaves a valid prefix that still verifies. Detecting tail truncation needs an external anchor (e.g. storage recording the expected head hash). `VerifyChain(chain) bool` delegates to `VerifyChainReport(chain) VerifyResult` (internal/audit/verify.go), the structured API that reports status/reason/failed-index — use that when you need to know *what* failed.
 
 ## Conventions

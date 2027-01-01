@@ -30,9 +30,10 @@ func TestAuthMiddlewarePropagatesSubject(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cfg := apihttp.DefaultConfig()
+	cfg := apihttp.Config{}
 	cfg.JWTPublicKey = &key.PublicKey
-	server := apihttp.New(ctx, memory.New(), memory.NewRules(), cfg, zap.NewNop())
+	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), memory.NewRules(), zap.NewNop()
+	server := newServer(t, ctx, cfg)
 	defer closeServer(t, server)
 
 	tenantID := uuid.New()
