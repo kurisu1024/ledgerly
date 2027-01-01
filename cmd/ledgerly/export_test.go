@@ -7,3 +7,8 @@ package main
 func Main() {
 	main()
 }
+
+// RunService runs the server program's body with the given listen address.
+func RunService(listenAddr string) error {
+	return runService(listenAddr)
+}
