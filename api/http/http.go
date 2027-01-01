@@ -38,7 +38,7 @@ type Config struct {
 	Storage storage.Storage
 	// RuleStore holds the alert rules. Required.
 	RuleStore storage.RuleStore
-	// Log receives the server's log lines. Nil means no logging.
+	// Log receives the server's log lines. Nil means slog.Default().
 	Log *slog.Logger
 	// QueueSize is how many accepted events can wait for the worker. Zero
 	// means 1000.
@@ -86,9 +86,7 @@ func (conf Config) withDefaults() (Config, error) {
 	if conf.WriteTimeout <= 0 {
 		conf.WriteTimeout = storage.DefaultWriteTimeout
 	}
-	if conf.Log == nil {
-		conf.Log = slog.New(slog.DiscardHandler)
-	}
+	conf.Log = cmp.Or(conf.Log, slog.Default())
 	return conf, nil
 }
 

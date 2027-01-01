@@ -40,7 +40,7 @@ func testNewDefaults(t *testing.T) {
 	assert.Equal(t, 100, conf.ChainSize)
 	assert.Equal(t, 5*time.Second, conf.FlushInterval)
 	assert.Equal(t, 30*time.Second, conf.WriteTimeout)
-	assert.NotNil(t, conf.Log)
+	assert.Same(t, slog.Default(), conf.Log)
 	assert.Nil(t, conf.JWTPublicKey)
 	assert.False(t, conf.AllowUnverifiedJWT)
 
