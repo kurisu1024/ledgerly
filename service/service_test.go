@@ -14,9 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// discard is a logger that writes nothing.
-var discard = slog.New(slog.DiscardHandler)
-
 func TestNew(t *testing.T) {
 	t.Run("DefaultListenAddr", testNewDefaultListenAddr)
 	t.Run("ListenAddrKept", testNewListenAddrKept)
@@ -26,14 +23,14 @@ func TestNew(t *testing.T) {
 }
 
 func testNewDefaultListenAddr(t *testing.T) {
-	svc, err := service.New(context.Background(), service.Config{Log: discard})
+	svc, err := service.New(context.Background(), service.Config{Log: slog.New(slog.DiscardHandler)})
 	require.NoError(t, err)
 	defer svc.Close()
 	assert.Equal(t, ":8080", svc.ListenAddr())
 }
 
 func testNewListenAddrKept(t *testing.T) {
-	svc, err := service.New(context.Background(), service.Config{Log: discard, ListenAddr: "127.0.0.1:0"})
+	svc, err := service.New(context.Background(), service.Config{Log: slog.New(slog.DiscardHandler), ListenAddr: "127.0.0.1:0"})
 	require.NoError(t, err)
 	defer svc.Close()
 	assert.Equal(t, "127.0.0.1:0", svc.ListenAddr())
@@ -41,7 +38,7 @@ func testNewListenAddrKept(t *testing.T) {
 
 func testNewBrokenPostgresDSN(t *testing.T) {
 	svc, err := service.New(context.Background(), service.Config{
-		Log:         discard,
+		Log:         slog.New(slog.DiscardHandler),
 		PostgresDSN: "postgres://ledgerly:S3cretPw@localhost:notaport/ledgerly",
 	})
 	require.ErrorContains(t, err, "connecting to postgres (LEDGERLY_POSTGRES_DSN): ")
