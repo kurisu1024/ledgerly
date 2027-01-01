@@ -2,7 +2,7 @@
 
 This file lists where ledgerly's Go code departs from [go-guide.md](go-guide.md). It is the work list for bringing the old code in line. Each group is sized to become one issue and one pull request.
 
-Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and the Tiger table and totals were measured again on 2026-12-29, after the tests moved to external packages. All Tiger numbers were measured again on 2026-12-31, after group 6 was removed. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
+Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and the Tiger table and totals were measured again on 2026-12-29, after the tests moved to external packages. All Tiger numbers and the `fmt.Errorf` count were measured again on 2026-12-31, after group 6 was removed. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
 
 **Limits for every conversion:** no hashed field, hash order or tenant check changes. Behaviour stays the same, and the tests that pass before the change pass after it.
 
