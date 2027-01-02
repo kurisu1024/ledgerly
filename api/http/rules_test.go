@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,7 +21,6 @@ import (
 	"github.com/kurisu1024/ledgerly/internal/storage"
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 )
 
 // newRuleServer builds a server wired with both event and rule storage,
@@ -30,7 +30,7 @@ import (
 func newRuleServer(t *testing.T, ctx context.Context, cfg apihttp.Config) (*apihttp.Server, *memory.InMemory, *memory.Rules) {
 	store := memory.New()
 	ruleStore := memory.NewRules()
-	logger, _ := zap.NewDevelopment()
+	logger := slog.Default()
 	cfg.Storage, cfg.RuleStore, cfg.Log = store, ruleStore, logger
 	server := newServer(t, ctx, cfg)
 	return server, store, ruleStore
@@ -293,7 +293,7 @@ func TestCreateRuleRejectedLeavesStoreSliceUnchanged(t *testing.T) {
 	// audit enqueue finds a full queue.
 	cfg := testConfig()
 	cfg.QueueSize = 1
-	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), ruleStore, zap.NewNop()
+	cfg.Storage, cfg.RuleStore, cfg.Log = memory.New(), ruleStore, slog.New(slog.DiscardHandler)
 	server := newServer(t, workerCtx, cfg)
 	defer closeServer(t, server)
 

@@ -7,6 +7,7 @@ import (
 	"crypto/rsa"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -22,7 +23,6 @@ import (
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 )
 
 var pass = "\u2705"
@@ -103,7 +103,7 @@ func testEndToEndCreateAndExportEvents(t *testing.T) {
 	defer cancel()
 
 	store := memory.New()
-	logger, _ := zap.NewDevelopment()
+	logger := slog.Default()
 
 	cfg := apihttp.Config{
 		QueueSize:     100,
@@ -192,7 +192,7 @@ func testEndToEndMultipleTenants(t *testing.T) {
 	defer cancel()
 
 	store := memory.New()
-	logger, _ := zap.NewDevelopment()
+	logger := slog.Default()
 
 	cfg := apihttp.Config{
 		QueueSize:     100,
@@ -272,7 +272,7 @@ func testEndToEndGracefulShutdown(t *testing.T) {
 	defer cancel()
 
 	store := memory.New()
-	logger, _ := zap.NewDevelopment()
+	logger := slog.Default()
 
 	cfg := apihttp.Config{
 		QueueSize:     100,

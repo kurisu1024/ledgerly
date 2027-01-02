@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,7 +15,6 @@ import (
 	"github.com/kurisu1024/ledgerly/internal/storage/memory"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 )
 
 // eventBodyCapBytes mirrors the transport limit issue #33 asks for on
@@ -66,7 +66,7 @@ func testCreateEventBodyLimitOversizedBody413(t *testing.T) {
 	defer cancel()
 
 	store := memory.New()
-	logger, _ := zap.NewDevelopment()
+	logger := slog.Default()
 	cfg := testConfig()
 	cfg.FlushInterval = 50 * time.Millisecond
 	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
@@ -126,7 +126,7 @@ func testCreateEventBodyLimitNormalBody202(t *testing.T) {
 	defer cancel()
 
 	store := memory.New()
-	logger, _ := zap.NewDevelopment()
+	logger := slog.Default()
 	cfg := testConfig()
 	cfg.Storage, cfg.RuleStore, cfg.Log = store, memory.NewRules(), logger
 	server := newServer(t, ctx, cfg)

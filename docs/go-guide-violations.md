@@ -2,7 +2,7 @@
 
 This file lists where ledgerly's Go code departs from [go-guide.md](go-guide.md). It is the work list for bringing the old code in line. Each group is sized to become one issue and one pull request.
 
-Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and the Tiger table and totals were measured again on 2026-12-29, after the tests moved to external packages. All Tiger numbers and the `fmt.Errorf` count were measured again on 2026-12-31, after group 6 was removed. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
+Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and the Tiger table and totals were measured again on 2026-12-29, after the tests moved to external packages. All Tiger numbers and the `fmt.Errorf` count were measured again on 2027-01-01, after group 7 was removed. Counts cover both modules unless a row says otherwise. Delete a group when its work merges, and delete this file when the last group is gone.
 
 **Limits for every conversion:** no hashed field, hash order or tenant check changes. Behaviour stays the same, and the tests that pass before the change pass after it.
 
@@ -10,15 +10,11 @@ Measured on 2026-12-28 at commit `bb1c872`. The TS-E02 and TS-L14 counts, and th
 
 A later group is easier when an earlier one is done.
 
-1. Construction and dependencies: groups 7 to 9.
+1. Construction and dependencies: groups 8 and 9.
 2. Errors: groups 10 and 11.
 3. Documentation: group 13.
 
 ## Construction and dependencies
-
-### 7. The logger (guide 4.1)
-
-The server uses zap in six files: `service/service.go`, `api/http/http.go`, `api/http/auth.go`, `api/http/handlers.go`, `api/http/logger.go` and `internal/audit/worker.go`. `service.New` and `httpapi.New` take a `*zap.Logger` in `Config.Log`, and `service.New` builds a zap logger when it is empty. The SDK already uses slog.
 
 ### 8. The clock (guide 4.2, 8.7)
 
@@ -28,7 +24,7 @@ Seven direct calls to `time.Now()` outside tests.
 |---|---|
 | `internal/audit/events.go:23` | `OccurredAt` of a new event, which is hashed |
 | `api/http/rules.go:116`, `api/http/rules.go:204` | Rule timestamps |
-| `api/http/logger.go:39` | Request duration |
+| `api/http/logger.go:38` | Request duration |
 | `sdk/go/handler.go:221`, `sdk/go/handler.go:432`, `sdk/go/handler.go:457` | Start time, `OccurredAt` and log records in the SDK |
 
 Tiger also reports 5 places where a call runs for each entry of a map in an order that changes from run to run (TS-T02), for example `internal/audit/worker.go:138`.
@@ -40,7 +36,7 @@ Six bare `go` statements outside tests, and no package has a leak check.
 | Where | Owner today |
 |---|---|
 | `cmd/ledgerly/main.go:35` | None |
-| `service/service.go:115` | None |
+| `service/service.go:109` | None |
 | `internal/audit/worker.go:64` | A `WaitGroup`, with `Add(1)` by hand |
 | `sdk/go/handler.go:268` | Not checked |
 | `sdk/go/poller.go:94` | Not checked |
@@ -50,7 +46,7 @@ Six bare `go` statements outside tests, and no package has a leak check.
 
 ### 10. Error wraps (guide 5.1, 5.2)
 
-158 calls to `fmt.Errorf` outside tests. Five use the `during X(): %w` form. Tiger reports 26 places that add text to an error from ledgerly's own module (TS-E09), for example `api/http/rules.go:271`. It also reports 75 places that drop an error with `_` (TS-E02), most of them in tests.
+157 calls to `fmt.Errorf` outside tests. Four use the `during X(): %w` form. Tiger reports 26 places that add text to an error from ledgerly's own module (TS-E09), for example `api/http/rules.go:271`. It also reports 56 places that drop an error with `_` (TS-E02), 27 of them in tests.
 
 ### 11. Client errors (guide 5.3)
 
@@ -72,12 +68,12 @@ Tiger is advice. No group in this list covers these findings, unless a row says 
 |---|---|---|---|
 | TS-N07 | 28 | 9 | Two adjacent parameters share a type, so a caller can swap them |
 | TS-S02, TS-V01 | 13 | 7 | A loop with no bound that Tiger can prove |
-| TS-E06 | 6 | 4 | A function with three or more results, or with a second result that is not an error or a bool |
+| TS-E06 | 7 | 4 | A function with three or more results, or with a second result that is not an error or a bool |
 | TS-C05 | 8 | 2 | A channel operation outside a `select`, which shutdown cannot interrupt |
 | TS-S18 | 2 | 0 | A direct `panic`. Both are in test helpers |
 | TS-D06, TS-D07 | 6 | 1 | A skipped test, or a kind of finding with no row in `tiger.budget.yaml` |
 | TS-L05 | 2 | 0 | A constructor declared before its type |
 | TS-T12 | 5 | 1 | A test file in the package it tests. All six are the `export_test.go` files, which guide 8.3 asks for |
-| Others | 4 | 9 | TS-L15, TS-L16 and TS-L10 in the root module. TS-T10, TS-N08, TS-S23, TS-S06, TS-S01, TS-C12 in the SDK, one to three each |
+| Others | 6 | 9 | TS-L15, TS-L16 and TS-L10 in the root module. TS-T10, TS-N08, TS-S23, TS-S06, TS-S01, TS-C12 in the SDK, one to four each |
 
-Totals from `tiger check ./...`: 417 in the root module and 218 in `sdk/go`.
+Totals from `tiger check ./...`: 401 in the root module and 218 in `sdk/go`.

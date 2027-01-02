@@ -1,10 +1,9 @@
 package http
 
 import (
+	"log/slog"
 	"net/http"
 	"time"
-
-	"go.uber.org/zap"
 )
 
 // responseWriter wraps http.ResponseWriter to capture the status code
@@ -33,7 +32,7 @@ func (rw *responseWriter) Write(b []byte) (int, error) {
 }
 
 // loggingMiddleware logs each HTTP request and response
-func loggingMiddleware(logger *zap.Logger) func(http.Handler) http.Handler {
+func loggingMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
@@ -43,10 +42,10 @@ func loggingMiddleware(logger *zap.Logger) func(http.Handler) http.Handler {
 
 			// Log incoming request
 			logger.Info("HTTP request",
-				zap.String("method", r.Method),
-				zap.String("path", r.URL.Path),
-				zap.String("remote_addr", r.RemoteAddr),
-				zap.String("user_agent", r.UserAgent()),
+				slog.String("method", r.Method),
+				slog.String("path", r.URL.Path),
+				slog.String("remote_addr", r.RemoteAddr),
+				slog.String("user_agent", r.UserAgent()),
 			)
 
 			// Call the next handler
@@ -55,11 +54,11 @@ func loggingMiddleware(logger *zap.Logger) func(http.Handler) http.Handler {
 			// Log response
 			duration := time.Since(start)
 			logger.Info("HTTP response",
-				zap.String("method", r.Method),
-				zap.String("path", r.URL.Path),
-				zap.Int("status", wrapped.statusCode),
-				zap.Int("bytes", wrapped.written),
-				zap.Duration("duration", duration),
+				slog.String("method", r.Method),
+				slog.String("path", r.URL.Path),
+				slog.Int("status", wrapped.statusCode),
+				slog.Int("bytes", wrapped.written),
+				slog.Duration("duration", duration),
 			)
 		})
 	}

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Ledgerly is an append-only, cryptographically verifiable audit-log API (multi-tenant, hash-chained events). Go 1.25, stdlib `net/http` (note: gin is in go.mod but the server actually uses `http.ServeMux` — don't assume gin idioms), zap for logging, pgx for the Postgres backend.
+Ledgerly is an append-only, cryptographically verifiable audit-log API (multi-tenant, hash-chained events). Go 1.25, stdlib `net/http` (the server uses `http.ServeMux`), `log/slog` for logging, pgx for the Postgres backend.
 
 ## Commands
 

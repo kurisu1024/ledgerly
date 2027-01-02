@@ -3,6 +3,7 @@ package http
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -10,7 +11,6 @@ import (
 	"github.com/kurisu1024/ledgerly/api/events"
 	"github.com/kurisu1024/ledgerly/internal/audit"
 	"github.com/kurisu1024/ledgerly/internal/storage"
-	"go.uber.org/zap"
 )
 
 // maxEventBodyBytes caps POST /v1/events request bodies (issue #33). An
@@ -142,6 +142,6 @@ func (t *Server) ExportEvents(w http.ResponseWriter, r *http.Request) {
 // the response may already be partly sent.
 func (t *Server) writeJSON(w http.ResponseWriter, r *http.Request, v any) {
 	if err := json.NewEncoder(w).Encode(v); err != nil {
-		t.logger.Warn("failed to write response body", zap.String("path", r.URL.Path), zap.Error(err))
+		t.logger.Warn("failed to write response body", slog.String("path", r.URL.Path), slog.Any("error", err))
 	}
 }

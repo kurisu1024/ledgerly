@@ -43,7 +43,7 @@ func New(ctx context.Context, conf Config) (*Server, error) {
 
 **Why:** a caller sets only the fields it cares about, and a test builds the thing with two lines. A constructor that can fail returns that failure to a caller who can act on it.
 
-`httpapi.New(ctx, conf)` follows this (`api/http/http.go:98`). It used to take five arguments, and `DefaultConfig()` held the defaults. A caller that forgot `DefaultConfig()` got a queue of size zero. Defaults inside `New` remove that mistake.
+`httpapi.New(ctx, conf)` follows this (`api/http/http.go:96`). It used to take five arguments, and `DefaultConfig()` held the defaults. A caller that forgot `DefaultConfig()` got a queue of size zero. Defaults inside `New` remove that mistake.
 
 ### 2.2 No panics
 
@@ -59,7 +59,7 @@ Production code does not call `panic`. A function that can fail returns an error
 
 **Why:** `init` runs when a package is imported, before `main` and before any test can change an input. It cannot return an error, so its only way to fail is a panic.
 
-`service.New` builds the logger when `Config.Log` is empty, and returns its error (`service/service.go:45`). Section 4.1 says where the logger comes from in the end.
+`service.New` sets the logger and opens the storage backend, and returns an error to its caller (`service/service.go:42`). Section 4.1 says where the logger comes from.
 
 An `init` that fills a fixed lookup table from constants is allowed. It has no input and cannot fail.
 
@@ -99,7 +99,7 @@ A type gets its logger from its `Config`. The default is `slog.Default()`. No pa
 
 **Why:** a test can pass a logger that writes to the test's output, or one it can read back. A package-level logger is shared by every test in the process.
 
-`log/slog` is in the standard library, and the SDK already uses it. The server uses zap today. Moving the server to slog is tracked in the violations list.
+`log/slog` is in the standard library. The server and the SDK both use it. `httpapi.New` and `service.New` fill an empty `Config.Log` with `slog.Default()` (`api/http/http.go:89`, `service/service.go:44`).
 
 ### 4.2 The clock is passed in
 
@@ -132,7 +132,7 @@ When the failed call is in ledgerly's own module, return its error without addin
 
 **Why:** the function that met the outside world already named the call. A second and third wrap give a message like "connecting: creating pool: during pgxpool.NewWithConfig(): ...". The added words say nothing the first wrap did not.
 
-So `service.New` returns the error of `db.NewPool` as it is (`service/service.go:60` wraps it today).
+So `service.New` returns the error of `db.NewPool` as it is (`service/service.go:54` wraps it today).
 
 ### 5.3 Errors a client reads are typed, and live in one package
 
@@ -165,7 +165,7 @@ func (w *Worker) Stop() {
 
 **Why:** the worker's last flush on shutdown is what keeps accepted events from being lost. If nothing waits for that goroutine, the process can exit in the middle of the flush.
 
-The worker already waits, with `wg.Add(1)` and `go w.start(ctx)` (`internal/audit/worker.go:63`). `wg.Go` does the same in one line and cannot miss the `Add`. The server's listen goroutine has no owner (`service/service.go:115`).
+The worker already waits, with `wg.Add(1)` and `go w.start(ctx)` (`internal/audit/worker.go:63`). `wg.Go` does the same in one line and cannot miss the `Add`. The server's listen goroutine has no owner (`service/service.go:109`).
 
 ### 6.2 A package that starts goroutines checks for leaks
 
@@ -185,7 +185,7 @@ A package's `doc.go` says what the package is for, what it guarantees, and what 
 
 A comment explains a reason the code cannot show: a constraint, an ordering that matters, a choice that looks wrong and is not. A comment does not repeat what the next line does.
 
-**Why:** `// Create HTTP server` over `server := &http.Server{` adds nothing and goes stale. The comment at `service/service.go:53` earns its place: it says a broken connection string must stop startup, because an audit log must not fall back to memory without saying so.
+**Why:** `// Create HTTP server` over `server := &http.Server{` adds nothing and goes stale. The comment at `service/service.go:47` earns its place: it says a broken connection string must stop startup, because an audit log must not fall back to memory without saying so.
 
 This guide does not ban comments inside a file. Ledgerly has comments that carry real warnings, and section 7.3 says where those should end up.
 

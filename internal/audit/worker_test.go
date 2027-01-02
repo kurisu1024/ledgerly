@@ -2,6 +2,7 @@ package audit_test
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"testing"
 	"time"
@@ -9,7 +10,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/kurisu1024/ledgerly/internal/audit"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 )
 
 // recordingWriter counts events written, safe for use across goroutines.
@@ -39,7 +39,7 @@ func TestFlush(t *testing.T) {
 func testFlushAfterStop(t *testing.T) {
 	t.Log("\tGiven a started worker that has been stopped")
 	q := make(chan audit.Event, 1)
-	w := audit.NewBatchInsertWorker(3, time.Hour, audit.NoOpEventChainWriter{}, q, zap.NewNop()).
+	w := audit.NewBatchInsertWorker(3, time.Hour, audit.NoOpEventChainWriter{}, q, slog.New(slog.DiscardHandler)).
 		Start(context.Background())
 	w.Stop()
 
@@ -59,7 +59,7 @@ func testFlushPersistsQueuedEvents(t *testing.T) {
 	t.Log("\tGiven a worker with a long flush interval and queued events")
 	q := make(chan audit.Event, 10)
 	rec := &recordingWriter{}
-	w := audit.NewBatchInsertWorker(100, time.Hour, rec, q, zap.NewNop()).
+	w := audit.NewBatchInsertWorker(100, time.Hour, rec, q, slog.New(slog.DiscardHandler)).
 		Start(context.Background())
 	defer w.Stop()
 
